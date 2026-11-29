@@ -45,7 +45,7 @@ namespace {
 //construtor generico, para animais nascidos ate entao
 //autoria (Victor Mendes)
 Animal::Animal(std::string id, char s, double p)
-    : _id(id), sexo(s), peso(p)
+    : _id(id), sexo(s), peso(p), historico(nullptr)
 {
     idadeMeses = qtdFilhos = qtdVacinas = 0;
     EmQuarentena = false;
@@ -59,7 +59,7 @@ Animal::Animal(std::string id, char s, double p)
 Animal::Animal(std::string id, char s, double p, int iM, int qtdF,
                int qtdV, std::string *filhosIniciais)
     : _id(id), sexo(s), peso(p), idadeMeses(iM),
-      qtdFilhos(qtdF), qtdVacinas(qtdV), EmQuarentena(false)
+      qtdFilhos(qtdF), qtdVacinas(qtdV), EmQuarentena(false), historico(nullptr)
 {
     pesoNascimento = ganhoMedioPeso = scoreBase = ajusteDescendentes = scoreGenetico = valorVendaSugerido = 0.0;
 
@@ -126,6 +126,11 @@ void Animal::setValorVendaSugerido(double valor)
     if (valor < 0.0) throw std::invalid_argument("O valor de venda sugerido nao pode ser negativo!");
     valorVendaSugerido = valor;
 }
+
+void Animal::setQuarentena(bool estaEmQuarentena){ 
+    EmQuarentena = estaEmQuarentena; 
+}
+
 
 //logica para adicionar um filho no array de filhos no array de filhos do animal
 void Animal::adicionarFilho(const std::string& idFilho)
@@ -258,6 +263,7 @@ void Animal::copiarEstadoParaPromocao(const Animal &outro)
 Animal::~Animal()
 {
     delete[] idFilhos;
+    delete historico;
 }
 
 Animal::Animal()
@@ -268,6 +274,7 @@ Animal::Animal()
     EmQuarentena = false;
     idFilhos = nullptr;
     pesoNascimento = ganhoMedioPeso = scoreBase = ajusteDescendentes = scoreGenetico = valorVendaSugerido = 0.0;
+    historico = nullptr;
 }
 
 std::string Animal::formatarTextoSalvar(std::string texto) const
@@ -384,4 +391,39 @@ bool Animal::carregarBase(std::ifstream &in)
     }
 
     return true;
+
+}
+
+    //parte rhuan(integração com sanidade)
+
+    //destrutor já la em cima
+
+    HistoricoSanitario& Animal::getHistorico(){
+        if (historico == nullptr) historico = new HistoricoSanitario();
+        return *historico;
+    }
+
+    bool Animal::aplicarMedicamento(const Medicamento& m, int dia){
+        if (getHistorico().registrarMedicamento(m, dia)==false) 
+        return false;
+
+        if (m.ehVacina()) qtdVacinas++;
+        return true;
+    }
+
+    bool Animal::emCarencia() const{
+        return historico != nullptr and historico->emCarencia();
+    }
+
+    void Animal::avancarDiaSanitario(){
+        if (historico != nullptr) historico->avancarDia();
+    }
+
+    void Animal::transferirHistoricoDe(Animal& outro){
+        if (this == &outro) 
+        return;
+
+        delete historico;
+        historico = outro.historico;
+        outro.historico = nullptr;
 }
