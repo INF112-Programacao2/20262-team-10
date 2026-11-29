@@ -216,6 +216,7 @@ int Area::promoverAnimal() {
                         Touro* t = new Touro(rebanho[i]->getId(),
                             rebanho[i]->getPeso(), rebanho[i]->getIdadeMeses(), 0, rebanho[i]->getQtdvacinas(), nullptr, 0.0);
                         t->copiarEstadoParaPromocao(*rebanho[i]);
+                        t->transferirHistoricoDe(*rebanho[i]);
 
                         removerAnimalDoArquivo("bezerro", rebanho[i]->getId());
                         delete rebanho[i];
@@ -226,6 +227,7 @@ int Area::promoverAnimal() {
                         Boicorte* b = new Boicorte(rebanho[i]->getId(),
                             rebanho[i]->getPeso(), rebanho[i]->getIdadeMeses(), 0, rebanho[i]->getQtdvacinas());
                         b->copiarEstadoParaPromocao(*rebanho[i]);
+                        b->transferirHistoricoDe(*rebanho[i]);
 
                         removerAnimalDoArquivo("bezerro", rebanho[i]->getId());
                         delete rebanho[i];
@@ -237,6 +239,7 @@ int Area::promoverAnimal() {
                     Vaca* v = new Vaca(rebanho[i]->getId(),
                         rebanho[i]->getPeso(), rebanho[i]->getIdadeMeses(), 0, rebanho[i]->getQtdvacinas(), nullptr);
                     v->copiarEstadoParaPromocao(*rebanho[i]);
+                    v->transferirHistoricoDe(*rebanho[i]);
 
                     removerAnimalDoArquivo("bezerro", rebanho[i]->getId());
                     delete rebanho[i];

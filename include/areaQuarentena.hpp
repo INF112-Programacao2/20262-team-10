@@ -55,6 +55,8 @@ class AreaQuarentena : public Area {
         double calculaPrecoHospitalarDiarioTotal();
         double calculaPrecoHospitalarDiarioAnimal(std::string id);
         void listarPacientesNestaQuarentena() const;
+        double calcularFatorSuperlotacao() const override;
+         
 
         //getters
 
@@ -66,6 +68,8 @@ class AreaQuarentena : public Area {
         double getGastoDaArea(double precoLeite, SacaRacao** relatorioRacoes) override;
 
         //setters
+
+        void setCustoDiarioIsolamento(double custo);
         
 };
 

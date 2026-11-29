@@ -37,7 +37,7 @@ class Area {
 
         // funcoes de calculo
         double calcularLotacaoArea() const;
-        double calcularFatorSuperlotacao() const;
+        virtual double calcularFatorSuperlotacao() const;
         double getSacoGastoIndividual(string id, SacaRacao** relatorioRacoes);
         ConsumoRacao getSacosGastosNaArea(SacaRacao** relatorioRacoes);
 

@@ -4,6 +4,8 @@
 #include <string>
 #include "sacaRacao.hpp"
 #include "snapshotancestral.hpp"
+#include "historico.hpp"
+#include "medicamento.hpp"
 
 class Animal {
 protected:
@@ -15,6 +17,7 @@ protected:
     std::string idPai;
     std::string idMae;
     std::string* idFilhos;
+    HistoricoSanitario* historico;
 
     // Score genetico e valor de mercado
     double pesoNascimento;
@@ -47,6 +50,11 @@ public:
     virtual void salvarEmArquivo() = 0;
     virtual void escreverLinhaArquivo(std::ofstream& out) const = 0;
     virtual ~Animal();
+    HistoricoSanitario& getHistorico();
+    bool aplicarMedicamento(const Medicamento& m, int dia);
+    bool emCarencia() const;
+    void avancarDiaSanitario();
+    void transferirHistoricoDe(Animal& outro);
 
     // gets
     std::string getId() const;
@@ -75,6 +83,7 @@ public:
     void setAjusteDescendentes(double pontos);
     void setValorVendaSugerido(double valor);
     void adicionarFilho(const std::string& idFilho);
+    void setQuarentena(bool estaEmQuarentena);
 
     // score genetico
     virtual void registrarPesagem(double novoPeso, int novaIdadeMeses);

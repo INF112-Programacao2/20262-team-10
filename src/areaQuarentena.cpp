@@ -192,6 +192,10 @@
 //     return total;
 // }
 
+//       double AreaQuarentena::calcularFatorSuperlotacao() const{
+//       return 1.0;
+//       }
+
 // //custo economico diario: gasto real da area + receita que os animais deixaram de gerar
 // double AreaQuarentena::custoDiario(double precoLeite, SacaRacao** relatorioRacoes){
 
@@ -263,8 +267,10 @@
 
 // //setter
 
-// void AreaQuarentena::setCustoDiarioIsolamento(double c){
+// void AreaQuarentena::setCustoDiarioIsolamento(double custo){
 
-//     if (c < 0.0) throw std::invalid_argument("O custo diario de isolamento nao pode ser negativo!");
+//     if (custo < 0.0) throw std::invalid_argument("O custo diario de isolamento nao pode ser negativo!");
 
-//     custoDiarioIsolamento_ = c;
+//     custoDiarioIsolamento_ = custo;
+
+// }
