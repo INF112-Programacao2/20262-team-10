@@ -46,8 +46,17 @@ class ParserPlanilha {
         //leitura volta na referencia
         void ler(std::string& destino, const char* campo);
         void ler(double& destino, const char* campo);
-        
+        void ler(int& destino, const char* campo);
+        void ler(char& destino, const char* campo);
+        void lerPesoEidade(double& peso, int& idade);
 
+        std::string resolverId(const std::string& tipo, const std::string& idToken);
+        [[noreturn]] void erro(const std::string& motivo) const;
+        [[noreturn]] void erroCampo(const char* campo) const;
+        
+    public:
+        static ResumoIportacao importar(const  std::string& caminho, Farm& fazenda);
+        static ResumoIportacao importar(std::istream& fonte, Farm& fazenda);
 };
 
 
