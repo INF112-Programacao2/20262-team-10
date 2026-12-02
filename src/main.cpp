@@ -13,6 +13,7 @@
 #include "touro.hpp"
 #include "bezerro.hpp"
 #include "boicorte.hpp"
+#include "parserplanilha.hpp"
 
 void limparTela() {
     std::cout << "\033[2J\033[H" << std::flush;
@@ -285,9 +286,16 @@ Farm* menuMinhasFazendas(User* usuarioAtual) {
 }
 
 void importarArquivoEmLote(Farm* fazendaAtual, const std::string& caminhoArquivo) {
-    std::ifstream arquivo(caminhoArquivo);
+    std::string caminhoTxt = caminhoArquivo;
+    //se for csv converte para txt
+    if(caminhoArquivo.size() > 4 && caminhoArquivo.substr(caminhoArquivo.size()-4)==".csv"){
+        caminhoTxt = caminhoArquivo.substr(0,caminhoArquivo.size()-4)+".txt";
+        ResumoImportacao r = ParserPlanilha::converterCsv(caminhoArquivo, caminhoTxt);
+        std::cout << "CSV convertido em '" << caminhoTxt << "' (" << r.areas << " areas, " << r.animais << " animais)\n";
+    }
+    std::ifstream arquivo(caminhoTxt);
     if (!arquivo.is_open()) {
-        throw std::runtime_error("Nao foi possivel abrir o arquivo: " + caminhoArquivo);
+        throw std::runtime_error("Nao foi possivel abrir o arquivo: " + caminhoTxt);
     }
 
     std::cout << "Importando arquivo '" << caminhoArquivo << "', aguarde...\n" << std::flush;

@@ -11,7 +11,7 @@ class Farm;
 class Animal;
 class SnapshotAncestral;
 
-struct ResumoIportacao {
+struct ResumoImportacao {
     int areas = 0;
     int animais = 0;
     int ancestrais = 0; // registros lidos (linhas ANCESTRAL + os anexados no fim de linhas ANIMAL)
@@ -22,7 +22,7 @@ class ParserPlanilha {
         Farm& fazenda; // referencia para nn sobrecarregar o parser com posse da fazenda
         std::istringstream entrada; //linha atual reaproveitada a cada linha, nao cria stream por linha
         int numLinha;
-        ResumoIportacao resumo;
+        ResumoImportacao resumo;
         explicit ParserPlanilha(Farm& f); //so metodos estaticos criam um parser
         //leitura
         void lerFluxo(std::istream& fonte);
@@ -53,13 +53,13 @@ class ParserPlanilha {
         [[noreturn]] void erro(const std::string& motivo) const;
         [[noreturn]] void erroCampo(const char* campo) const;
     public:
-        static ResumoIportacao importar(const  std::string& caminho, Farm& fazenda);
-        static ResumoIportacao importar(std::istream& fonte, Farm& fazenda);
-        static ResumoIportacao converterCsv(std::istream& csv, std::ostream& txt);
+        static ResumoImportacao importar(const  std::string& caminho, Farm& fazenda);
+        static ResumoImportacao importar(std::istream& fonte, Farm& fazenda);
+        static ResumoImportacao converterCsv(std::istream& csv, std::ostream& txt);
         //Le o CSV inteiro e so grava o .txt se nao houver erro(nunca deixa pela metade)
-        static ResumoIportacao converterCsv(const std::string& caminhoCsv, const std::string& caminhoTxt);
+        static ResumoImportacao converterCsv(const std::string& caminhoCsv, const std::string& caminhoTxt);
         //converte na memoria (sem criar arquivo) e importa pra fazenda
-        static ResumoIportacao importarCsv(const std::string& caminhoCsv, Farm& fazenda);
+        static ResumoImportacao importarCsv(const std::string& caminhoCsv, Farm& fazenda);
 };
 
 

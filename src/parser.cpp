@@ -24,7 +24,7 @@ namespace {
 }
 ParserPlanilha::ParserPlanilha(Farm& f) : fazenda(f), numLinha(0) {}
 //Entrada Publica
-ResumoIportacao ParserPlanilha::importar(const std::string& caminho, Farm& fazenda) {
+ResumoImportacao ParserPlanilha::importar(const std::string& caminho, Farm& fazenda) {
     std::ifstream arquivo(caminho);
     if (!arquivo.is_open()){
         throw std::runtime_error("Nao foi possivel abrir o arquivo: " + caminho);
@@ -32,7 +32,7 @@ ResumoIportacao ParserPlanilha::importar(const std::string& caminho, Farm& fazen
     return importar(arquivo, fazenda); //ifstream é istream
 }
 
-ResumoIportacao ParserPlanilha::importar(std::istream& fonte, Farm& fazenda) {
+ResumoImportacao ParserPlanilha::importar(std::istream& fonte, Farm& fazenda) {
     ParserPlanilha parser(fazenda);
     parser.lerFluxo(fonte);
     return parser.resumo;
@@ -526,8 +526,8 @@ namespace {
         return saida;
     }
 }
-ResumoIportacao ParserPlanilha::converterCsv(std::istream& csv, std::ostream& txt) {
-    ResumoIportacao resumo;
+ResumoImportacao ParserPlanilha::converterCsv(std::istream& csv, std::ostream& txt) {
+    ResumoImportacao resumo;
     std::string linha, comando;
     int numLinha = 0;
     char sep = ',';
@@ -566,7 +566,7 @@ ResumoIportacao ParserPlanilha::converterCsv(std::istream& csv, std::ostream& tx
     }
     return resumo;
 }
-ResumoIportacao ParserPlanilha::converterCsv(const std::string& caminhoCsv, const std::string& caminhoTxt) {
+ResumoImportacao ParserPlanilha::converterCsv(const std::string& caminhoCsv, const std::string& caminhoTxt) {
     if (caminhoCsv == caminhoTxt) {
         throw std::runtime_error("O arquivo de saida nao pode ser o proprio CSV: " + caminhoCsv);
     }
@@ -575,7 +575,7 @@ ResumoIportacao ParserPlanilha::converterCsv(const std::string& caminhoCsv, cons
         throw std::runtime_error("Nao foi possivel abrir o arquivo CSV: " + caminhoCsv);
     }
     std::ostringstream convertido; // so grava em disco se o CSV inteiro estiver correto
-    ResumoIportacao resumo = converterCsv(arquivoCsv, convertido);
+    ResumoImportacao resumo = converterCsv(arquivoCsv, convertido);
 
     std::ofstream arquivoTxt(caminhoTxt);
     if (!arquivoTxt.is_open()) {
@@ -588,7 +588,7 @@ ResumoIportacao ParserPlanilha::converterCsv(const std::string& caminhoCsv, cons
     }
     return resumo;
 }
-ResumoIportacao ParserPlanilha::importarCsv(const std::string& caminhoCsv, Farm& fazenda) {
+ResumoImportacao ParserPlanilha::importarCsv(const std::string& caminhoCsv, Farm& fazenda) {
     std::ifstream arquivoCsv(caminhoCsv);
     if (!arquivoCsv.is_open()) {
         throw std::runtime_error("Nao foi possivel abrir o arquivo CSV: " + caminhoCsv);
