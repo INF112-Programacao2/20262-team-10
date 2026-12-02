@@ -55,6 +55,11 @@ class ParserPlanilha {
     public:
         static ResumoIportacao importar(const  std::string& caminho, Farm& fazenda);
         static ResumoIportacao importar(std::istream& fonte, Farm& fazenda);
+        static ResumoIportacao converterCsv(std::istream& csv, std::ostream& txt);
+        //Le o CSV inteiro e so grava o .txt se nao houver erro(nunca deixa pela metade)
+        static ResumoIportacao converterCsv(const std::string& caminhoCsv, const std::string& caminhoTxt);
+        //converte na memoria (sem criar arquivo) e importa pra fazenda
+        static ResumoIportacao importarCsv(const std::string& caminhoCsv, Farm& fazenda);
 };
 
 
