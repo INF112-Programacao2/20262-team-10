@@ -233,7 +233,7 @@ Animal* ParserPlanilha::criarAnimal(const std::string& tipo, const std::string& 
 Animal* ParserPlanilha::criarVaca(const std::string& idToken) {
     double peso = 0.0, litros = 0.0;
     int idade = 0, lactando = 0;
-    lerPesoEIdade(peso, idade);
+    lerPesoEidade(peso, idade);
     ler(lactando, "lactacao");
     ler(litros, "litros de leite");
     if (litros < 0.0) {
@@ -256,7 +256,7 @@ Animal* ParserPlanilha::criarVaca(const std::string& idToken) {
 Animal* ParserPlanilha::criarTouro(const std::string& idToken) {
     double peso = 0.0, valorDose = 0.0;
     int idade = 0;
-    lerPesoEIdade(peso, idade);
+    lerPesoEidade(peso, idade);
     ler(valorDose, "valor da dose");
 
     return new Touro(resolverId("touro", idToken), peso, idade, 0, 0, nullptr, valorDose);
