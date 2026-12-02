@@ -32,7 +32,8 @@ public:
     bool podeSerPromovido() const override;
     void imprimirFichaParcial()const override;
     //metodos exclusivos
-    bool prontoAbate();
+    bool prontoAbate() const;
+    void avancarUmDia(bool completouMes) override;
     double calcularValorVendaMercado();
     double calcularArrobaLiquidas();
     bool obterRazaoProducao(double& razao) const override;

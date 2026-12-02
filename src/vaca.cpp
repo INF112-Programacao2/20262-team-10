@@ -6,6 +6,12 @@
 #include <cstdio>
 #include "vaca.hpp"
 
+namespace {
+    const int IDADE_FIM_CRESCIMENTO = 24;
+    const double GANHO_DIARIO_JOVEM = 0.5;
+    const double PESO_MAXIMO_VACA = 550.0;
+}
+
 Vaca::Vaca(std::string id, double p, int iM, int qtdF, int qtdV, std::string* filhosIniciais)
 : Animal(id, 'F', p, iM, qtdF, qtdV, filhosIniciais), producaoLeiteDia(0.0), ultimaProducaoLeiteDia(0.0), emLactacao(false), prenha(false) {}
 
@@ -23,6 +29,14 @@ std::string Vaca::getTipo() const {return "vaca";}
 std::string Vaca::getIdTouroPai() const {return idTouroPai;}
 bool Vaca::podeSerPromovido() const {return false;}
 bool Vaca::getPrenha()const {return prenha;}
+
+// so a vaca jovem (< 24 meses) ainda engorda; adulta mantem o peso
+void Vaca::avancarUmDia(bool completouMes) {
+    if (idadeMeses < IDADE_FIM_CRESCIMENTO) {
+        ganharPeso(GANHO_DIARIO_JOVEM, PESO_MAXIMO_VACA);
+    }
+    Animal::avancarUmDia(completouMes);
+}
 
 // producao de leite em relacao a referencia de 20 L/dia (usa ultima producao conhecida quando seca)
 bool Vaca::obterRazaoProducao(double& razao) const {

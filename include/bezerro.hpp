@@ -38,6 +38,7 @@ public:
     double calcularValorVendaMercado();
     bool realizarDesmame();
     void registrarPesagem(double novoPeso, int novaIdadeMeses) override;
+    void avancarUmDia(bool completouMes) override;
     bool atingiuIdadeAdulta() const;
     std::string recomendarDestinoMaturidade();
     void salvarEmArquivo() override;

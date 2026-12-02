@@ -41,6 +41,7 @@ Area::Area(string n, string estado, double a) {
     nome = n;
     area = a;
     qtdAtualDeAnimais = 0;
+    pontosDesgastePasto = 0.0;
     rebanho = new Animal*[1];
     rebanho[0] = nullptr;
     atualizarCapacidadeMaxima();
@@ -124,6 +125,39 @@ double Area::calcularFatorSuperlotacao() const {
     }
     double fator = lotacao / 100.0;
     return (fator > FATOR_MAXIMO_SUPERLOTACAO) ? FATOR_MAXIMO_SUPERLOTACAO : fator;
+}
+
+// desgaste do pasto (motor do tempo) 
+namespace {
+    const double PONTOS_PARA_DEGRADAR = 60.0;  // ~60 dias de lotacao 100%+ para o pasto cair um nivel
+    const double FATOR_MAXIMO_DESGASTE = 3.0;  // lotacao acima de 300% nao acelera mais o desgaste
+    const char* const NIVEIS_PASTO[] = {"seco", "ruim", "intermediario", "bom", "muito bom"}; // pior -> melhor
+    const int QTD_NIVEIS_PASTO = 5;
+}
+
+/* Lotacao > 100%: soma lotação/100 pontos por dia (150% desgasta 1,5x mais rápido). Lotacao <= 100%: o pasto
+ descansa e perde 1 ponto por dia. Ao chegar em PONTOS_PARA_DEGRADAR o estado desce um nível (e a capacidade
+ maxima cai junto, o que pode piorar a lotação). No pior estado ("seco") nao há mais para onde descer.*/
+bool Area::atualizarDesgastePastoDia() {
+    const double lotacao = calcularLotacaoArea();
+    if (lotacao > 100.0) {
+        const double fator = lotacao / 100.0;
+        pontosDesgastePasto += (fator > FATOR_MAXIMO_DESGASTE) ? FATOR_MAXIMO_DESGASTE : fator;
+    } else if (pontosDesgastePasto > 0.0) {
+        pontosDesgastePasto = (pontosDesgastePasto > 1.0) ? pontosDesgastePasto - 1.0 : 0.0;
+    }
+    if (pontosDesgastePasto < PONTOS_PARA_DEGRADAR) {
+        return false;
+    }
+    pontosDesgastePasto = 0.0;
+    for (int i = 1; i < QTD_NIVEIS_PASTO; i++) {
+        if (estadoPasto == NIVEIS_PASTO[i]) {
+            estadoPasto = NIVEIS_PASTO[i - 1];
+            atualizarCapacidadeMaxima();
+            return true;
+        }
+    }
+    return false;
 }
 
 void Area::adicionarAnimal(Animal* a, bool silencioso) {
@@ -407,6 +441,12 @@ void Area::setEstadoPasto(string estado) {
     if (qtdAtualDeAnimais > capacidadeMaxima) {
         std::cout << "Atencao: com o novo estado do pasto, a lotacao subiu para " << calcularLotacaoArea() << "%" << std::endl;
     }
+}
+
+double Area::getPontosDesgastePasto() const { return pontosDesgastePasto; }
+
+void Area::setPontosDesgastePasto(double pontos) {
+    pontosDesgastePasto = (pontos > 0.0) ? pontos : 0.0;
 }
 
 void Area::setArea(double a) {

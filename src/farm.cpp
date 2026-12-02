@@ -1065,6 +1065,9 @@ void Farm::salvarFazenda() {
     if (!tempFaz.is_open()) {
         throw std::runtime_error("Falha ao criar arquivo temporario de fazendas.");
     }
+    // 10 digitos significativos: com a precisao padrao (6) um caixa acima de 1 milhao viraria "1.23457e+06"
+    // e perderia dezenas de reais a cada salvamento (ficou relevante depois da simulacao de varios anos)
+    tempFaz << std::setprecision(10);
 
     bool fazendaAtualizada = false;
 
@@ -1174,6 +1177,8 @@ void Farm::salvarFazenda() {
     tempAreas.close();
     std::remove("./data/areas.txt");
     std::rename("./data/areas_temp.txt", "./data/areas.txt");
+
+    salvarDesgastePasto();
 
     //Salva todos os animais em 1 unica passada por especie
     int totalAnimais = getQuantidadeTotalAnimais();
@@ -1356,6 +1361,8 @@ Farm* Farm::carregarFazenda(User* proprietario, std::string nomeFazenda) {
             }
             arqAreas.close();
         }
+
+        fazendaCarregada->carregarDesgastePasto();
 
         if (qtdIndice > 0) {
             std::sort(indice, indice + qtdIndice, compararIndiceCarregarPorId);
@@ -1813,4 +1820,423 @@ bool Farm::existeFazendaDoUsuario(User* proprietario, const std::string& nomeFaz
 
     arqFaz.close();
     return false;
+}
+
+// =====================================================================================
+// DESGASTE DO PASTO: (uma linha: dono fazenda area pontos)
+// =====================================================================================
+
+void Farm::salvarDesgastePasto() const {
+    if (proprietario == nullptr) return;
+    const std::string idDono = proprietario->getId();
+    const std::string caminho = "./data/desgaste_pasto.txt";
+    const std::string caminhoTemp = "./data/desgaste_pasto_temp.txt";
+
+    std::filesystem::create_directories("./data");
+    std::ifstream leitura(caminho);
+    std::ofstream temp(caminhoTemp);
+    if (!temp.is_open()) {
+        throw std::runtime_error("Falha ao criar arquivo temporario de desgaste do pasto.");
+    }
+
+    try {
+        temp << std::setprecision(10);
+        if (leitura.is_open()) {
+            std::string donoLido, fazendaLida, areaLida;
+            double pontos;
+            while (leitura >> donoLido >> fazendaLida >> areaLida >> pontos) {
+                bool ehDestaFazenda = formatarTextoFarmCarregar(donoLido) == idDono &&
+                                      formatarTextoFarmCarregar(fazendaLida) == nome;
+                if (!ehDestaFazenda) {
+                    temp << donoLido << " " << fazendaLida << " " << areaLida << " " << pontos << "\n";
+                }
+            }
+            leitura.close();
+        }
+        // so grava as areas que realmente tem desgaste acumulado (arquivo pequeno)
+        for (int i = 0; i < qtdAreas; i++) {
+            if (area[i] != nullptr && area[i]->getPontosDesgastePasto() > 0.0) {
+                temp << formatarTextoFarmSalvar(idDono) << " "
+                     << formatarTextoFarmSalvar(nome) << " "
+                     << formatarTextoFarmSalvar(area[i]->getNomeArea()) << " "
+                     << area[i]->getPontosDesgastePasto() << "\n";
+            }
+        }
+    } catch (...) {
+        if (leitura.is_open()) leitura.close();
+        temp.close();
+        std::remove(caminhoTemp.c_str());
+        throw;
+    }
+
+    temp.close();
+    std::remove(caminho.c_str());
+    std::rename(caminhoTemp.c_str(), caminho.c_str());
+}
+
+void Farm::carregarDesgastePasto() {
+    if (proprietario == nullptr) return;
+    std::ifstream leitura("./data/desgaste_pasto.txt");
+    if (!leitura.is_open()) return; // dados antigos, sem desgaste acumulado
+
+    const std::string idDono = proprietario->getId();
+    std::string donoLido, fazendaLida, areaLida;
+    double pontos;
+    while (leitura >> donoLido >> fazendaLida >> areaLida >> pontos) {
+        if (formatarTextoFarmCarregar(donoLido) == idDono && formatarTextoFarmCarregar(fazendaLida) == nome) {
+            Area* a = buscarArea(formatarTextoFarmCarregar(areaLida));
+            if (a != nullptr) {
+                a->setPontosDesgastePasto(pontos);
+            }
+        }
+    }
+}
+
+// =====================================================================================
+// MOTOR DO TEMPO
+// =====================================================================================
+
+int Farm::getDiaAtualSimulacao() const { return diaAtualSimulacao; }
+double Farm::getSaldoCaixa() const { return saldoCaixa; }
+
+namespace {
+    const int DIAS_POR_MES = 30;                // mesma convencao do resto do sistema: 30 dias = 1 mes de idade
+    const int IDADE_DESMAME_MESES = 7;          // mesma regra de Bezerro::realizarDesmame
+    const int IDADE_PROMOCAO_MESES = 12;        // mesma regra de Bezerro::atingiuIdadeAdulta
+    const int MAX_CHECKPOINTS = 12;             // linhas da linha do tempo (igualmente espacadas)
+    const int MAX_EVENTOS_PASTO = 64;           // mudancas de estado de pasto guardadas para o relatorio
+    const int DIAS_MINIMOS_LINHA_DO_TEMPO = 14; // abaixo disso so o resumo final
+    const int QTD_TIPOS_RACAO = 3;              // engorda, avulsa e recria (contrato do User)
+
+    // Quanto do preco da saca de racao acompanha o dolar (milho/soja/farelo sao commodities dolarizadas).
+    // 1.0 = o preco da saca sobe/desce na mesma proporcao do dolar; 0.5 = metade. Ajuste aqui se preferir.
+    const double PARTICIPACAO_DOLAR_NA_RACAO = 1.0;
+
+    // Reajusta o preco das sacas durante a simulacao e RESTAURA os valores originais ao sair, mesmo se uma
+    // excecao for lancada no meio (o preco cadastrado do usuario nunca fica alterado).
+    class AjustePrecoRacao {
+    private:
+        SacaRacao** racoes;
+        double original[QTD_TIPOS_RACAO];
+    public:
+        AjustePrecoRacao(SacaRacao** r, double fator) : racoes(r) {
+            for (int i = 0; i < QTD_TIPOS_RACAO; i++) {
+                original[i] = (racoes[i] != nullptr) ? racoes[i]->preco : 0.0;
+                if (racoes[i] != nullptr) racoes[i]->preco = original[i] * fator;
+            }
+        }
+        ~AjustePrecoRacao() {
+            for (int i = 0; i < QTD_TIPOS_RACAO; i++) {
+                if (racoes[i] != nullptr) racoes[i]->preco = original[i];
+            }
+        }
+        AjustePrecoRacao(const AjustePrecoRacao&) = delete;
+        AjustePrecoRacao& operator=(const AjustePrecoRacao&) = delete;
+
+        // preco ORIGINAL (cadastrado) da saca com esse nome
+        double precoOriginal(const char* nomeRacao) const {
+            for (int i = 0; i < QTD_TIPOS_RACAO; i++) {
+                if (racoes[i] != nullptr && racoes[i]->name == nomeRacao) return original[i];
+            }
+            return 0.0;
+        }
+        // preco em vigor (ja reajustado pelo dolar)
+        double precoVigente(const char* nomeRacao) const {
+            for (int i = 0; i < QTD_TIPOS_RACAO; i++) {
+                if (racoes[i] != nullptr && racoes[i]->name == nomeRacao) return racoes[i]->preco;
+            }
+            return 0.0;
+        }
+    };
+
+    struct FotoRebanho {
+        int animais = 0;
+        double pesoTotal = 0.0;
+        double idadeTotalMeses = 0.0;
+        int aptosDesmame = 0;
+        int aptosPromocao = 0;
+        int prontosAbate = 0;
+        int areasSuperlotadas = 0;
+        double pesoMedio() const { return animais > 0 ? pesoTotal / animais : 0.0; }
+        double idadeMedia() const { return animais > 0 ? idadeTotalMeses / animais : 0.0; }
+    };
+
+    struct Checkpoint {
+        int dia = 0;
+        double saldo = 0.0;
+        double resultadoAcumulado = 0.0;
+        double pesoMedio = 0.0;
+        int animais = 0;
+        int areasSuperlotadas = 0;
+        int pastosDegradados = 0;
+    };
+
+    struct EventoPasto {
+        int dia = 0;
+        std::string area;
+        std::string de;
+        std::string para;
+        double lotacao = 0.0;
+    };
+
+    struct ResultadoSimulacao {
+        int diaInicial = 0;
+        int diaFinal = 0;
+        int qtdDias = 0;
+        double saldoInicial = 0.0;
+        double saldoFinal = 0.0;
+        double receita = 0.0;
+        double gasto = 0.0;
+        double lucroDiarioFinal = 0.0;
+        ConsumoRacao sacas;
+        double gastoRacao = 0.0;          // com o dolar atualizado
+        double gastoRacaoSemDolar = 0.0;  // com o preco cadastrado
+        CenarioDolar dolar;
+        double fatorDolar = 1.0;
+        FotoRebanho inicio;
+        FotoRebanho fim;
+        const Checkpoint* checkpoints = nullptr;
+        int qtdCheckpoints = 0;
+        const EventoPasto* eventos = nullptr;
+        int qtdEventos = 0;
+        int eventosNaoListados = 0;
+    };
+
+    FotoRebanho fotografarRebanho(Area** areas, int qtdAreas) {
+        FotoRebanho foto;
+        for (int i = 0; i < qtdAreas; i++) {
+            if (areas[i] == nullptr) continue;
+            if (areas[i]->calcularLotacaoArea() > 100.0) foto.areasSuperlotadas++;
+
+            Animal** rebanho = areas[i]->getRebanho();
+            const int qtd = areas[i]->getQtdAnimais();
+            for (int j = 0; j < qtd; j++) {
+                Animal* a = rebanho[j];
+                if (a == nullptr) continue;
+                foto.animais++;
+                foto.pesoTotal += a->getPeso();
+                foto.idadeTotalMeses += a->getIdadeMeses();
+
+                if (Bezerro* bezerro = dynamic_cast<Bezerro*>(a)) {
+                    if (!bezerro->getDesmamado() && bezerro->getIdadeMeses() >= IDADE_DESMAME_MESES) foto.aptosDesmame++;
+                    if (bezerro->getIdadeMeses() >= IDADE_PROMOCAO_MESES) foto.aptosPromocao++;
+                } else if (Boicorte* boi = dynamic_cast<Boicorte*>(a)) {
+                    if (boi->prontoAbate()) foto.prontosAbate++;
+                }
+            }
+        }
+        return foto;
+    }
+
+    void imprimirRelatorioSimulacao(const ResultadoSimulacao& r) {
+        const std::ios_base::fmtflags flagsAntes = std::cout.flags();
+        const std::streamsize precisaoAntes = std::cout.precision();
+        std::cout << std::fixed << std::setprecision(2);
+
+        std::cout << "\n=================== AVANCO DE TEMPO CONCLUIDO ===================\n";
+        std::cout << "Periodo simulado: dia " << r.diaInicial << " -> dia " << r.diaFinal
+                  << " (" << r.qtdDias << (r.qtdDias == 1 ? " dia" : " dias") << ")\n";
+
+        std::cout << "\n--- FINANCEIRO ---\n";
+        std::cout << "Receita do periodo:   R$ " << r.receita << "\n";
+        std::cout << "Gasto do periodo:     R$ " << r.gasto << "\n";
+        std::cout << "Resultado liquido:    R$ " << (r.receita - r.gasto) << "\n";
+        std::cout << "Caixa: R$ " << r.saldoInicial << " -> R$ " << r.saldoFinal << "\n";
+        std::cout << "Resultado diario no ultimo dia: R$ " << r.lucroDiarioFinal << "/dia\n";
+        if (r.saldoFinal < 0.0) {
+            if (r.lucroDiarioFinal > 0.0) {
+                std::cout << "Caixa negativo: no ritmo final, faltam ~" << static_cast<int>(-r.saldoFinal / r.lucroDiarioFinal + 0.999)
+                          << " dias para voltar ao zero.\n";
+            } else {
+                std::cout << "ALERTA: caixa negativo e operacao diaria sem lucro. Revise o rebanho e a lotacao.\n";
+            }
+        }
+
+        std::cout << "\n--- CONSUMO DE RACAO NO PERIODO ---\n";
+        std::cout << "Sacas de Racao Engorda: " << r.sacas.engorda << "\n";
+        std::cout << "Sacas de Racao Avulsa:  " << r.sacas.avulsa << "\n";
+        std::cout << "Sacas de Racao Recria:  " << r.sacas.recria << "\n";
+        std::cout << "Custo total de racao:   R$ " << r.gastoRacao << "\n";
+
+        std::cout << "\n--- DOLAR ---\n";
+        if (r.dolar.valido()) {
+            std::cout << "Cotacao de referencia (cadastro): R$ " << std::setprecision(4) << r.dolar.referencia << "\n";
+            std::cout << "Cotacao atualizada (API):         R$ " << r.dolar.atual
+                      << std::setprecision(2) << " (" << (r.dolar.variacao() >= 0 ? "+" : "") << (r.dolar.variacao() * 100.0) << "%)\n";
+            std::cout << "Preco da racao reajustado em " << ((r.fatorDolar - 1.0) * 100.0) << "% (participacao do dolar: "
+                      << (PARTICIPACAO_DOLAR_NA_RACAO * 100.0) << "%)\n";
+            std::cout << "Efeito do dolar na racao no periodo: R$ " << (r.gastoRacao - r.gastoRacaoSemDolar)
+                      << " (custo sem reajuste: R$ " << r.gastoRacaoSemDolar << ")\n";
+            std::cout << "Caixa final em US$: " << (r.saldoFinal / r.dolar.atual)
+                      << " | Resultado do periodo em US$: " << ((r.receita - r.gasto) / r.dolar.atual) << "\n";
+        } else {
+            std::cout << "Cotacao do dolar indisponivel: custos simulados SEM ajuste cambial.\n";
+        }
+
+        std::cout << "\n--- REBANHO ---\n";
+        std::cout << "Animais: " << r.inicio.animais << " -> " << r.fim.animais << "\n";
+        std::cout << "Peso medio: " << r.inicio.pesoMedio() << " kg -> " << r.fim.pesoMedio() << " kg\n";
+        std::cout << "Idade media: " << r.inicio.idadeMedia() << " -> " << r.fim.idadeMedia() << " meses\n";
+
+        std::cout << "\n--- PASTOS ---\n";
+        if (r.qtdEventos == 0) {
+            std::cout << "Nenhum pasto mudou de estado.\n";
+        } else {
+            for (int i = 0; i < r.qtdEventos; i++) {
+                std::cout << "ALERTA: dia " << r.eventos[i].dia << " - pasto '" << r.eventos[i].area << "' degradou de "
+                          << r.eventos[i].de << " para " << r.eventos[i].para << " (lotacao " << r.eventos[i].lotacao << "%)\n";
+            }
+            if (r.eventosNaoListados > 0) {
+                std::cout << "... e mais " << r.eventosNaoListados << " mudanca(s) de estado nao listadas.\n";
+            }
+        }
+        if (r.fim.areasSuperlotadas > 0) {
+            std::cout << "Areas superlotadas no fim da simulacao: " << r.fim.areasSuperlotadas
+                      << " (lotacao acima de 100% degrada o pasto e aumenta o gasto de racao).\n";
+        }
+
+        if (r.fim.aptosDesmame > 0 || r.fim.aptosPromocao > 0 || r.fim.prontosAbate > 0) {
+            std::cout << "\n--- ALERTAS DE MANEJO ---\n";
+            if (r.fim.aptosDesmame > 0) {
+                std::cout << r.fim.aptosDesmame << " bezerro(s) com idade para desmame (>= " << IDADE_DESMAME_MESES << " meses).\n";
+            }
+            if (r.fim.aptosPromocao > 0) {
+                std::cout << r.fim.aptosPromocao << " bezerro(s) com idade para promocao (>= " << IDADE_PROMOCAO_MESES << " meses).\n";
+            }
+            if (r.fim.prontosAbate > 0) {
+                std::cout << r.fim.prontosAbate << " boi(s) de corte na meta de abate.\n";
+            }
+        }
+
+        if (r.qtdDias >= DIAS_MINIMOS_LINHA_DO_TEMPO && r.qtdCheckpoints > 0) {
+            std::cout << "\n--- LINHA DO TEMPO ---\n";
+            std::cout << std::left << std::setw(7) << "Dia" << std::right << std::setw(16) << "Caixa (R$)"
+                      << std::setw(18) << "Resultado (R$)" << std::setw(12) << "Peso medio"
+                      << std::setw(10) << "Animais" << std::setw(11) << "Lotados" << std::setw(12) << "Degradados" << "\n";
+            for (int i = 0; i < r.qtdCheckpoints; i++) {
+                const Checkpoint& c = r.checkpoints[i];
+                std::cout << std::left << std::setw(7) << c.dia << std::right << std::setw(16) << c.saldo
+                          << std::setw(18) << c.resultadoAcumulado << std::setw(12) << c.pesoMedio
+                          << std::setw(10) << c.animais << std::setw(11) << c.areasSuperlotadas
+                          << std::setw(12) << c.pastosDegradados << "\n";
+            }
+        }
+        std::cout << "================================================================\n";
+
+        std::cout.flags(flagsAntes);
+        std::cout.precision(precisaoAntes);
+    }
+}
+
+void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
+    if (qtdDias < 1 || qtdDias > MAX_DIAS_SIMULACAO) {
+        throw std::invalid_argument("Informe entre 1 e " + std::to_string(MAX_DIAS_SIMULACAO) + " dias.");
+    }
+    if (proprietario == nullptr) {
+        throw std::runtime_error("Proprietario nao definido na fazenda!");
+    }
+    SacaRacao** racoes = proprietario->getRelatorioRacao();
+    if (racoes == nullptr) {
+        throw std::runtime_error("Precos de racao nao configurados!");
+    }
+
+    // o preco da racao so fica reajustado ENQUANTO a simulacao roda; o destrutor restaura o cadastro
+    const double fatorDolar = dolar.fatorRacao(PARTICIPACAO_DOLAR_NA_RACAO);
+    AjustePrecoRacao ajuste(racoes, fatorDolar);
+
+    ResultadoSimulacao r;
+    r.diaInicial = diaAtualSimulacao;
+    r.qtdDias = qtdDias;
+    r.saldoInicial = saldoCaixa;
+    r.dolar = dolar;
+    r.fatorDolar = fatorDolar;
+    r.inicio = fotografarRebanho(area, qtdAreas);
+
+    Checkpoint checkpoints[MAX_CHECKPOINTS];
+    EventoPasto eventos[MAX_EVENTOS_PASTO];
+    int qtdCheckpoints = 0;
+    int qtdEventos = 0;
+    int eventosNaoListados = 0;
+    int totalDegradacoes = 0;
+    const int totalCheckpoints = (qtdDias < MAX_CHECKPOINTS) ? qtdDias : MAX_CHECKPOINTS;
+
+    for (int dia = 1; dia <= qtdDias; dia++) {
+        // 1) o relogio anda
+        diaAtualSimulacao++;
+
+        // 2) financeiro e consumo do dia (estado do rebanho no INICIO do dia, ja com o preco da racao reajustado)
+        const double receitaDia = calcularReceitaTotalDiariaFazenda();
+        const double gastoDia = calcularGastoTotalDiarioFazenda();
+        const ConsumoRacao consumoDia = calcularConsumoRacaoDiarioFazenda();
+        saldoCaixa += receitaDia - gastoDia;
+        r.receita += receitaDia;
+        r.gasto += gastoDia;
+        r.lucroDiarioFinal = receitaDia - gastoDia;
+        r.sacas.engorda += consumoDia.engorda;
+        r.sacas.avulsa += consumoDia.avulsa;
+        r.sacas.recria += consumoDia.recria;
+        r.gastoRacao += consumoDia.engorda * ajuste.precoVigente("Racao Engorda")
+                      + consumoDia.avulsa * ajuste.precoVigente("Racao Avulsa")
+                      + consumoDia.recria * ajuste.precoVigente("Racao Recria");
+        r.gastoRacaoSemDolar += consumoDia.engorda * ajuste.precoOriginal("Racao Engorda")
+                              + consumoDia.avulsa * ajuste.precoOriginal("Racao Avulsa")
+                              + consumoDia.recria * ajuste.precoOriginal("Racao Recria");
+
+        // 3) pasto: areas lotadas desgastam; o estado pode cair (e a capacidade cai junto)
+        for (int i = 0; i < qtdAreas; i++) {
+            if (area[i] == nullptr) continue;
+            const std::string estadoAntes = area[i]->getEstadoPasto();
+            const double lotacaoAntes = area[i]->calcularLotacaoArea();
+            if (area[i]->atualizarDesgastePastoDia()) {
+                totalDegradacoes++;
+                if (qtdEventos < MAX_EVENTOS_PASTO) {
+                    eventos[qtdEventos].dia = diaAtualSimulacao;
+                    eventos[qtdEventos].area = area[i]->getNomeArea();
+                    eventos[qtdEventos].de = estadoAntes;
+                    eventos[qtdEventos].para = area[i]->getEstadoPasto();
+                    eventos[qtdEventos].lotacao = lotacaoAntes;
+                    qtdEventos++;
+                } else {
+                    eventosNaoListados++;
+                }
+            }
+        }
+
+        // 4) biologia e sanidade: cada animal sabe crescer do seu jeito (polimorfismo)
+        const bool completouMes = (diaAtualSimulacao % DIAS_POR_MES == 0);
+        for (int i = 0; i < qtdAreas; i++) {
+            if (area[i] == nullptr) continue;
+            Animal** rebanho = area[i]->getRebanho();
+            const int qtd = area[i]->getQtdAnimais();
+            for (int j = 0; j < qtd; j++) {
+                if (rebanho[j] != nullptr) {
+                    rebanho[j]->avancarUmDia(completouMes);
+                }
+            }
+        }
+
+        // 5) linha do tempo: pontos igualmente espaçados, o ultimo e sempre o ultimo dia
+        if (qtdCheckpoints < totalCheckpoints && dia == ((qtdCheckpoints + 1) * qtdDias) / totalCheckpoints) {
+            const FotoRebanho foto = fotografarRebanho(area, qtdAreas);
+            Checkpoint& c = checkpoints[qtdCheckpoints++];
+            c.dia = diaAtualSimulacao;
+            c.saldo = saldoCaixa;
+            c.resultadoAcumulado = r.receita - r.gasto;
+            c.pesoMedio = foto.pesoMedio();
+            c.animais = foto.animais;
+            c.areasSuperlotadas = foto.areasSuperlotadas;
+            c.pastosDegradados = totalDegradacoes;
+        }
+    }
+    recalcularScoresGeneticos();
+
+    r.diaFinal = diaAtualSimulacao;
+    r.saldoFinal = saldoCaixa;
+    r.fim = fotografarRebanho(area, qtdAreas);
+    r.checkpoints = checkpoints;
+    r.qtdCheckpoints = qtdCheckpoints;
+    r.eventos = eventos;
+    r.qtdEventos = qtdEventos;
+    r.eventosNaoListados = eventosNaoListados;
+    imprimirRelatorioSimulacao(r);
 }

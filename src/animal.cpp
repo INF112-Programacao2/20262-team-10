@@ -266,6 +266,20 @@ Animal::~Animal()
     delete historico;
 }
 
+// regra comum a todos: a cada 30 dias de simulacao o animal ganha um mes de idade e a carencia sanitaria
+// (se houver) diminui um dia
+void Animal::avancarUmDia(bool completouMes)
+{
+    if (completouMes) idadeMeses++;
+    avancarDiaSanitario();
+}
+
+void Animal::ganharPeso(double kg, double teto)
+{
+    if (peso >= teto) return;
+    peso = std::min(peso + kg, teto);
+}
+
 Animal::Animal()
 {
     sexo = ' ';

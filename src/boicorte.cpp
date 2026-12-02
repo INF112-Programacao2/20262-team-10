@@ -4,6 +4,13 @@
 #include <filesystem>
 #include "boicorte.hpp"
 
+namespace {
+    const double PESO_MAXIMO_BOICORTE = 700.0;
+    const double GANHO_DIARIO_ENGORDA = 1.4;
+    const double GANHO_DIARIO_NORMAL = 0.7;
+    const double PESO_ABATE_PADRAO = 600.0; // usado quando o usuario nao definiu uma meta de abate
+}
+
 Boicorte::Boicorte(std::string id, double p, int iM, int qtdF, int qtdV)
 : Animal(id, 'M', p, iM, qtdF, qtdV), rendimentoCarcaca(0.50), metaAbatePeso(0.0), faseEngorda(false) {}
 
@@ -18,6 +25,18 @@ double Boicorte::getmetaAbatePeso() const { return metaAbatePeso; }
 bool Boicorte::getFaseEngorda() const { return faseEngorda; }
 std::string Boicorte::getTipo() const { return "boicorte"; }
 bool Boicorte::podeSerPromovido() const { return false; }
+
+// na fase de engorda o boi ganha o dobro por dia; o teto e 700 kg
+void Boicorte::avancarUmDia(bool completouMes) {
+    ganharPeso(faseEngorda ? GANHO_DIARIO_ENGORDA : GANHO_DIARIO_NORMAL, PESO_MAXIMO_BOICORTE);
+    Animal::avancarUmDia(completouMes);
+}
+
+// atingiu a meta definida pelo usuario (ou o peso padrao de abate, se nao houver meta)
+bool Boicorte::prontoAbate() const {
+    double meta = (metaAbatePeso > 0.0) ? metaAbatePeso : PESO_ABATE_PADRAO;
+    return peso >= meta;
+}
 
 // rendimento de carcaca em relacao a referencia de 52%
 bool Boicorte::obterRazaoProducao(double& razao) const {

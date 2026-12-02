@@ -21,6 +21,7 @@ public:
     int getQtdCoberturas()const;
     std::string getTipoRacao() const override;
     double calcularSacosDiarios(SacaRacao** relatorioRacao) const override;
+    void avancarUmDia(bool completouMes) override;
     //sets
     void setValorDoseSemen(double v);
     void setDosesEstoque(int d);

@@ -27,7 +27,7 @@ class Area {
         int capacidadeMaxima;
         Animal** rebanho;
         int qtdAtualDeAnimais;
-
+        double pontosDesgastePasto; // pontos acumulados de desgaste do pasto (0 a 100)
         void atualizarCapacidadeMaxima();
 
     public:
@@ -38,6 +38,8 @@ class Area {
         // funcoes de calculo
         double calcularLotacaoArea() const;
         virtual double calcularFatorSuperlotacao() const;
+        // motor do tempo: roda uma vez por dia simulado. Devolve true se o pasto mudou de estado hoje
+        bool atualizarDesgastePastoDia();
         double getSacoGastoIndividual(string id, SacaRacao** relatorioRacoes);
         ConsumoRacao getSacosGastosNaArea(SacaRacao** relatorioRacoes);
 
@@ -60,11 +62,13 @@ class Area {
         int getQtdAnimais();
         Animal** getRebanho();
         ContagemRebanho getContagemPorTipo() const;
+        double getPontosDesgastePasto() const;
 
         // setters
         void setNomeArea(string n);
         void setEstadoPasto(string estado);
         void setArea(double a);
+        void setPontosDesgastePasto(double pontos);
 };
 
 #endif

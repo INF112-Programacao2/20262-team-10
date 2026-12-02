@@ -4,6 +4,10 @@
 #include <filesystem>
 #include "bezerro.hpp"
 
+namespace {
+    const double PESO_MAXIMO_BEZERRO = 400.0;
+}
+
 Bezerro::Bezerro(std::string id, char s, double p) : Animal(id, s, p) {
     consumoLeiteLitros = 4.0;
     ganhoPesoMedioDiario = 0.7;
@@ -50,6 +54,12 @@ int Bezerro::getIdadeDesmameMeses() const { return idadeDesmameMeses; }
 bool Bezerro::getDesmamado() const { return desmamado; }
 std::string Bezerro::getTipo() const { return "bezerro"; }
 bool Bezerro::podeSerPromovido() const { return atingiuIdadeAdulta(); }
+
+// o bezerro ganha o proprio ganho medio diario ate o teto de 400 kg
+void Bezerro::avancarUmDia(bool completouMes) {
+    ganharPeso(ganhoPesoMedioDiario, PESO_MAXIMO_BEZERRO);
+    Animal::avancarUmDia(completouMes);
+}
 //sets
 void Bezerro::setConsumoLeiteLitros(double c) {
     if (c < 0.0) throw std::invalid_argument("O consumo de leite nao pode ser negativo!");

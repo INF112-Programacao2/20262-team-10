@@ -34,6 +34,8 @@ protected:
     bool carregarBase(std::ifstream& in);
 
     virtual bool obterRazaoProducao(double& razao) const;
+     // soma kg ao peso sem ultrapassar o teto (quem ja esta acima do teto nao perde peso)
+    void ganharPeso(double kg, double teto);
 
 public:
     Animal(std::string id, char s, double p);
@@ -54,6 +56,7 @@ public:
     bool aplicarMedicamento(const Medicamento& m, int dia);
     bool emCarencia() const;
     void avancarDiaSanitario();
+    virtual void avancarUmDia(bool completouMes);
     void transferirHistoricoDe(Animal& outro);
 
     // gets

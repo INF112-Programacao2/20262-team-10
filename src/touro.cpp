@@ -6,6 +6,12 @@
 #include "farm.hpp"
 #include "touro.hpp"
 
+namespace {
+    const int IDADE_FIM_CRESCIMENTO = 24;
+    const double GANHO_DIARIO_JOVEM = 0.6;
+    const double PESO_MAXIMO_TOURO = 900.0;
+}
+
 Touro::Touro(std::string id, double p, int iM, int qtdF, int qtdV, std::string* filhosIniciais, double vDS)
 : Animal(id, 'M', p, iM, qtdF, qtdV, filhosIniciais), valorDoseSemen(vDS), dosesEstoque(0), qtdCoberturas(0) {
     if (vDS < 0.0) throw std::invalid_argument("O valor da dose de semen nao pode ser negativo!");
@@ -23,6 +29,14 @@ int Touro:: getDosesEstoque()const {return dosesEstoque;}
 int Touro:: getQtdCoberturas()const {return qtdCoberturas;}
 std::string Touro::getTipo() const {return "touro";}
 bool Touro::podeSerPromovido() const {return false;} 
+
+// so o touro jovem (< 24 meses) ainda engorda; adulto mantem o peso
+void Touro::avancarUmDia(bool completouMes) {
+    if (idadeMeses < IDADE_FIM_CRESCIMENTO) {
+        ganharPeso(GANHO_DIARIO_JOVEM, PESO_MAXIMO_TOURO);
+    }
+    Animal::avancarUmDia(completouMes);
+}
 //sets
 void Touro::setValorDoseSemen(double v) {
     if (v < 0.0) throw std::invalid_argument("O valor da dose de semen nao pode ser negativo!");

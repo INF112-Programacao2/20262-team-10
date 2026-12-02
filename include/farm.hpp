@@ -9,6 +9,19 @@
 #include "sacaRacao.hpp"
 #include "snapshotancestral.hpp"
 
+// Cenario cambial de uma simulacao. Quem chama (a main) busca a cotacao na API e passa aqui; a Farm nao acessa a rede.
+//   referencia: cotacao em que o preco da saca de racao foi cadastrado (o valor guardado no User ANTES de atualizar)
+//   atual:      cotacao atualizada pela API
+// Se qualquer um dos dois for invalido (<= 0), a simulacao roda sem ajuste cambial.
+struct CenarioDolar {
+    double referencia = 0.0;
+    double atual = 0.0;
+
+    bool valido() const { return referencia > 0.0 && atual > 0.0; }
+    double variacao() const { return valido() ? atual / referencia - 1.0 : 0.0; }
+    // multiplicador do preco da racao: 1 + participacao * variacao do dolar
+    double fatorRacao(double participacao) const { return 1.0 + participacao * variacao(); }
+};
 class Farm {
     private:
         // identificadores
@@ -45,11 +58,20 @@ class Farm {
         void sincronizarFilhosNosPais(Animal** vivos, int qtdVivos);
         void calcularAjusteDeDescendentes(Animal** vivos, int qtdVivos, double mediaRebanho, double* ajusteDesc) const;
         void aplicarScoresFinais(Animal** vivos, int qtdVivos, double mediaRebanho, const double* ajusteDesc);
+        // desgaste do pasto fica num arquivo auxiliar para nao mudar o formato de areas.txt
+        void salvarDesgastePasto() const;
+        void carregarDesgastePasto();
        
 
     public:
         Farm(std::string nome, std::string localizacao, User* proprietario);
         ~Farm();
+
+        // motor do tempo: avanca N dias na fazenda (caixa, consumo de racao, peso, idade, desgaste do pasto, carencia)
+        static constexpr int MAX_DIAS_SIMULACAO = 1825; // 5 anos
+        void avancarDiaSimulacao(int dias, const CenarioDolar& dolar = CenarioDolar());
+        int getDiaAtualSimulacao() const;
+        double getSaldoCaixa() const;
 
         // financeiro e consumo
         double calcularGastoTotalDiarioFazenda();

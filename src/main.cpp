@@ -1192,6 +1192,89 @@ void menuCotacoesRacoes(User* usuarioAtual) {
         }
     }
 }
+// Pergunta quanto tempo avancar, busca o dolar atualizado na API e roda a simulacao.
+// So marca 'alterou' (e o painel salva a fazenda) se a simulacao realmente rodar.
+void menuAvancarTempo(Farm* fazendaAtual, User* usuarioAtual, bool& alterou) {
+    const int DIAS_POR_UNIDADE[] = {0, 1, 7, 30, 365};
+    const char* const NOME_UNIDADE[] = {"", "dias", "semanas", "meses", "anos"};
+
+    limparTela();
+    std::cout << std::fixed << std::setprecision(2);
+    std::cout << "=== AVANCAR TEMPO (SIMULACAO) ===\n"
+              << "Dia atual: " << fazendaAtual->getDiaAtualSimulacao()
+              << " | Caixa: R$ " << fazendaAtual->getSaldoCaixa() << "\n\n"
+              << "Em qual unidade voce quer informar o tempo?\n"
+              << "[1] Dias\n"
+              << "[2] Semanas (7 dias)\n"
+              << "[3] Meses (30 dias)\n"
+              << "[4] Anos (365 dias)\n"
+              << "[0] Voltar\n"
+              << "Opcao: ";
+
+    int unidade;
+    if (!(std::cin >> unidade)) {
+        limparBuffer();
+        std::cout << "Entrada invalida.\n";
+        pausarTela();
+        return;
+    }
+    limparBuffer();
+    if (unidade == 0) return;
+    if (unidade < 1 || unidade > 4) {
+        std::cout << "Opcao invalida.\n";
+        pausarTela();
+        return;
+    }
+
+    const int maximo = Farm::MAX_DIAS_SIMULACAO / DIAS_POR_UNIDADE[unidade];
+    std::cout << "\nQuantos(as) " << NOME_UNIDADE[unidade] << " avancar? (1 a " << maximo << "): ";
+    int quantidade;
+    if (!(std::cin >> quantidade)) {
+        limparBuffer();
+        std::cout << "Entrada invalida.\n";
+        pausarTela();
+        return;
+    }
+    limparBuffer();
+    if (quantidade < 1 || quantidade > maximo) {
+        std::cout << "Informe um valor entre 1 e " << maximo << ".\n";
+        pausarTela();
+        return;
+    }
+
+    const int dias = quantidade * DIAS_POR_UNIDADE[unidade];
+    std::cout << "\nSera simulado " << dias << (dias == 1 ? " dia" : " dias") << " (dia "
+              << fazendaAtual->getDiaAtualSimulacao() << " -> dia " << (fazendaAtual->getDiaAtualSimulacao() + dias) << ").\n"
+              << "ATENCAO: a simulacao ALTERA a fazenda (idade, peso, caixa e estado dos pastos) e os dados serao salvos.\n"
+              << "Continuar? [s/n]: ";
+    std::string resposta;
+    std::getline(std::cin, resposta);
+    if (resposta.empty() || (resposta[0] != 's' && resposta[0] != 'S')) {
+        std::cout << "Simulacao cancelada. Nada foi alterado.\n";
+        pausarTela();
+        return;
+    }
+
+    // toda previsao que depende do dolar usa a cotacao atualizada na API (se falhar, mantem o ultimo valor)
+    CenarioDolar cenario;
+    cenario.referencia = usuarioAtual->getCotacaoDolar(); // cotacao em que os precos de racao foram cadastrados
+    std::cout << "\nAtualizando a cotacao do dolar na API...";
+    try {
+        usuarioAtual->atualizarCotacaoDolar();
+    } catch (const std::exception& e) {
+        std::cout << "\nNao foi possivel atualizar o dolar (" << e.what() << "). Mantendo o ultimo valor conhecido.\n";
+    }
+    cenario.atual = usuarioAtual->getCotacaoDolar();
+    if (cenario.referencia <= 0.0 && cenario.atual > 0.0) {
+        cenario.referencia = cenario.atual; // primeira cotacao da conta: sem reajuste, mas com valores em US$
+    }
+
+    std::cout << "\nSimulando, aguarde..." << std::flush;
+    fazendaAtual->avancarDiaSimulacao(dias, cenario);
+    alterou = true;
+    usuarioAtual->salvarEmArquivo(); // guarda o dolar atualizado
+    pausarTela();
+}
 
 int main(int argc, char* argv[]) {
     bool sistemaOk = true;
@@ -1244,6 +1327,7 @@ int main(int argc, char* argv[]) {
                 << "[6] Importar Lote (.txt)\n"
                 << "[7] Salvar Tudo Agora\n"
                 << "[8] Trocar de Fazenda\n"
+                << "[9] Avancar Tempo (Simulacao)\n"
                 << "[0] Salvar e Voltar ao Login (Logout)\n"
                 << "Opcao: ";
 
@@ -1293,6 +1377,9 @@ int main(int argc, char* argv[]) {
                             salvarFazendaComFeedback(fazendaAtual);
                             usuarioAtual->salvarEmArquivo();
                             sessaoAtiva = false;
+                            break;
+                        case 9:
+                            menuAvancarTempo(fazendaAtual, usuarioAtual, precisaSalvar);
                             break;
                         case 0:
                             salvarFazendaComFeedback(fazendaAtual);
