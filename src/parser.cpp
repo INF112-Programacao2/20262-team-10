@@ -135,14 +135,12 @@ void ParserPlanilha::lerAnimal() {
 // ---------- genealogia ----------
 
 void ParserPlanilha::lerGenealogia(Animal& animal, SnapshotAncestral& snapPai, SnapshotAncestral& snapMae) {
-    if (!haMaisCampos()) {
+    if (!hamaiscampos()) {
         return; // linha sem genealogia
     }
-
     std::string idPai, idMae;
     ler(idPai, "idPai");
     ler(idMae, "idMae");
-
     if (idComSublinhado(idPai) || idComSublinhado(idMae)) {
         erro("idPai/idMae nao podem conter '_' (use '_' sozinho para 'desconhecido')");
     }
@@ -150,25 +148,22 @@ void ParserPlanilha::lerGenealogia(Animal& animal, SnapshotAncestral& snapPai, S
     if (idPai == idProprio || idMae == idProprio) {
         erro("o animal '" + idProprio + "' nao pode ser pai ou mae de si mesmo");
     }
-
     if (idPai != "_") {
         animal.setIdPai(idPai);
     }
     if (idMae != "_") {
         animal.setIdMae(idMae);
     }
-
     // ancestrais anexados (opcionais): a posicao manda, o primeiro e o do pai e o segundo e o da mae
-    if (haMaisCampos()) {
+    if (hamaiscampos()) {
         lerSnapshot(snapPai, "ancestral do pai");
         conferirAncestralAnexado(snapPai, idPai, "pai");
     }
-    if (haMaisCampos()) {
+    if (hamaiscampos()) {
         lerSnapshot(snapMae, "ancestral da mae");
         conferirAncestralAnexado(snapMae, idMae, "mae");
     }
 }
-
 // le o registro plano de 8 campos direto para a referencia recebida e valida o conteudo
 void ParserPlanilha::lerSnapshot(SnapshotAncestral& destino, const char* campo) {
     if (!destino.ler(entrada)) {
@@ -179,12 +174,10 @@ void ParserPlanilha::lerSnapshot(SnapshotAncestral& destino, const char* campo) 
     if (id.empty()) {
         erro(std::string("o ") + campo + " precisa ter um id");
     }
-    // espaco no id decodificado = havia '_' no texto original
     if (id.find(' ') != std::string::npos || destino.getIdPai().find(' ') != std::string::npos
         || destino.getIdMae().find(' ') != std::string::npos) {
         erro("ids de ancestrais nao podem conter '_' (em '" + id + "' ou nos pais dele)");
     }
-
     const char sexo = destino.get_Sexo();
     if (sexo != 'M' && sexo != 'F' && sexo != ' ') {
         erro("o sexo do ancestral '" + id + "' deve ser M, F ou _");
@@ -202,8 +195,6 @@ void ParserPlanilha::lerSnapshot(SnapshotAncestral& destino, const char* campo) 
         erro("o ancestral '" + id + "' nao pode ser pai ou mae de si mesmo");
     }
 }
-
-// o registro anexado precisa ser do pai/mae citado nas colunas anteriores (senao ha coluna deslocada)
 void ParserPlanilha::conferirAncestralAnexado(const SnapshotAncestral& snap, const std::string& idEsperado,
                                               const char* campo) const {
     if (idEsperado == "_") {
@@ -223,7 +214,7 @@ void ParserPlanilha::esperarFimDaLinha() {
 }
 
 // espia o proximo caractere sem consumir: ha mais algum campo nesta linha?
-bool ParserPlanilha::haMaisCampos() {
+bool ParserPlanilha::hamaiscampos() {
     entrada >> std::ws;
     return entrada.peek() != std::char_traits<char>::eof();
 }
