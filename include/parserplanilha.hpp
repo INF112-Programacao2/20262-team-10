@@ -35,7 +35,7 @@ class ParserPlanilha {
         //genealogia que trem doidimais da conta gente sô
         // acestrais anexados tem q voltar por referencia ( nn pode trazer nada se nn houver nd a ser "trazido"? )
         void lerGenealogia(Animal& animal, SnapshotAncestral& snapPai, SnapshotAncestral& snapMae);
-        void LerSnapshot(SnapshotAncestral& destino, const char* campo);
+        void lerSnapshot(SnapshotAncestral& destino, const char* campo);
         void conferirAncestralAnexado(const SnapshotAncestral& snap, const std::string& idEsperado, const char* campo) const;
         // volta de animal, porque? porque retorna o animal do new
         Animal* criarAnimal(const std::string& tipo, const std::string& idToken);
