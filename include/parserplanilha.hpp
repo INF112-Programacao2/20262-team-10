@@ -26,11 +26,11 @@ class ParserPlanilha {
         explicit ParserPlanilha(Farm& f); //so metodos estaticos criam um parser
         //leitura
         void lerFluxo(std::istream& fonte);
-        void processarlinha(std::string& texto);
+        void processarLinha(std::string& texto);
         void lerArea();
         void lerAncestral();
         void lerAnimal();
-        void esperaFimDaLinha();
+        void esperarFimDaLinha();
         bool hamaiscampos();
         //genealogia que trem doidimais da conta gente sô
         // acestrais anexados tem q voltar por referencia ( nn pode trazer nada se nn houver nd a ser "trazido"? )
