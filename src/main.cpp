@@ -13,6 +13,7 @@
 #include "touro.hpp"
 #include "bezerro.hpp"
 #include "boicorte.hpp"
+#include "certificado.hpp"
 #include "parserplanilha.hpp"
 
 void limparTela() {
@@ -656,6 +657,7 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
         << "[3] Atualizar Fase (Lactacao / Engorda / Desmame)\n"
         << "[4] Remover Animal (Venda / Morte / Saida)\n"
         << "[5] Consultar Genealogia (Ancestrais e Filhos)\n"
+        << "[6] Emitir Certificado do Animal (.txt)\n"
         << "[0] Voltar\n"
         << "Opcao: ";
 
@@ -962,6 +964,21 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
 
             fazendaAtual->exibirAncestrais(id);
             fazendaAtual->exibirFilhos(id);
+            pausarTela();
+        }
+        else if (opcao == 6) {
+            std::string id;
+            std::cout << "ID do Animal: ";
+            std::cin >> id;
+            limparBuffer();
+
+            Animal* animal = fazendaAtual->buscarAnimalGlobal(id);
+            // atualiza score genetico, arvore de ancestrais e valor de venda antes de emitir
+            fazendaAtual->recalcularScoresGeneticos();
+            alterou = true;
+
+            std::string caminho = GerenciadorCertificado::emitirCertificado(*fazendaAtual, animal);
+            std::cout << "Certificado emitido em: " << caminho << "\n";
             pausarTela();
         }
         else {

@@ -1,31 +1,31 @@
-// #ifndef CERTIFICADO_HPP
-// #define CERTIFICADO_HPP
+#ifndef CERTIFICADO_HPP
+#define CERTIFICADO_HPP
 
-// #include <string>
-// #include "animal.hpp"
-// #include "snapshotancestral.hpp"
+#include <string>
+#include "animal.hpp"
 
-// class GerenciadorCertificado {
-//     private:
+class Farm;
 
-//         static std::string nomeDeArquivoSeguro(const std::string& id);
-//         static std::string rotuloSexo(char sexo);
-//         static std::string nomeDoTipo(const std::string& tipo);
-//         static std::string dadosDaCategoria(const Animal* animal);
-//         static void escreverNoDaArvore(std::string& saida, const SnapshotAncestral* no, const std::string& rotulo, int nivel);
+// gera o certificado de um animal vivo em .txt simples
+// arvore genealogica e lida da buscarAncestral na farm
+class GerenciadorCertificado {
+    private:
+        static std::string nomeDeArquivoSeguro(const std::string& id);
+        static std::string rotuloSexo(char sexo);
+        static std::string formatarNumero(double valor, int casas);
+        static std::string dadosDaCategoria(const Animal* animal);
+        static void escreverNoDaArvore(std::string& saida, const Farm& fazenda, const std::string& id,
+                                       const std::string& lado, int nivel);
 
-//     public:
+    public:
+    
+        static std::string formatarArvoreGenealogica(const Farm& fazenda, const Animal* animal);
 
-//         // arvore genealogica 
-//         static std::string formatarArvoreGenealogica(const Animal* animal);
+        static std::string gerarTexto(const Farm& fazenda, Animal* animal);
 
-//         //texto completo do certificado (se n for nulo ou n estiver em quarentena)
-//         static std::string gerarTexto(const Animal* animal);
+        static std::string emitirCertificado(const Farm& fazenda, Animal* animal, const std::string& pasta);
 
-//         static std::string emitirCertificado(const Animal* animal, const std::string& pasta);
+        static std::string emitirCertificado(const Farm& fazenda, Animal* animal);
+};
 
-//         static std::string emitirCertificado(const Animal* animal);
-// };
-
-// #endif
-
+#endif
