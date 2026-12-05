@@ -8,6 +8,7 @@
 #include "user.hpp"
 #include "sacaRacao.hpp"
 #include "snapshotancestral.hpp"
+#include "registroBaixa.hpp"
 
 // Cenario cambial de uma simulacao. Quem chama (a main) busca a cotacao na API e passa aqui; a Farm nao acessa a rede.
 //   referencia: cotacao em que o preco da saca de racao foi cadastrado (o valor guardado no User ANTES de atualizar)
@@ -42,6 +43,12 @@ class Farm {
         int qtdTotalDeAnimais;
         int qtdBaixas;
 
+        // lista das baixas (vendas e mortes) e gasto com medicamentos; salvos em ./data/financeiro.txt
+        RegistroBaixa** baixas;
+        int qtdBaixasLista;
+        int capacidadeBaixas;
+        double gastoAcumuladoMedicamentos;
+
         // setor financeiro
         double saldoCaixa;
         double lucroAcumuladoVendas;
@@ -61,6 +68,10 @@ class Farm {
         // desgaste do pasto fica num arquivo auxiliar para nao mudar o formato de areas.txt
         void salvarDesgastePasto() const;
         void carregarDesgastePasto();
+        void carregarFinanceiro();
+        void salvarFinanceiro() const;
+        void adicionarBaixaNaLista(RegistroBaixa* baixa);
+        double estimarCustoInvestido(Animal* a, Area* areaDoAnimal);
        
 
     public:
@@ -79,8 +90,12 @@ class Farm {
         double calcularLucroGeralDiario();
         ConsumoRacao calcularConsumoRacaoDiarioFazenda();
         void emitirRelatorioBreakEvenEVendas();
-        double venderAnimal(std::string id);
-        double comprarAnimal(Animal* animalComprado);
+        void comprarAnimal(Animal* animalComprado, const std::string& nomeArea, double valorCompra);
+        double venderAnimal(std::string id, double precoNegociado = 0.0);
+        void registrarMorte(std::string id);
+        bool aplicarMedicamentoNoAnimal(const std::string& idAnimal, const Medicamento& med);
+        double getGastoAcumuladoMedicamentos() const;
+        void exibirBaixas() const;
 
         // area-gado
         Area* buscarArea(const std::string& nomeArea) const;

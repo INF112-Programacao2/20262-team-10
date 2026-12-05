@@ -37,7 +37,7 @@ double Bezerro::calcularSacosDiarios(SacaRacao** relatorioRacao) const {
     if (!desmamado || relatorioRacao == nullptr) return 0.0;
     double pesoSaco = 0.0;
     for (int i = 0; i < 3; i++) {
-        if (relatorioRacao[i]->name == "Racao Recria") {
+        if (relatorioRacao[i] != nullptr && relatorioRacao[i]->name == "Racao Recria") {
             pesoSaco = relatorioRacao[i]->peso;
             break;
         }
@@ -126,7 +126,7 @@ double Bezerro::calcularGastoDiario(double precoLeite, SacaRacao** relatorioRaca
     if (relatorioRacao == nullptr) return 0.0;
     double precoRacao = 0.0;
     for (int i = 0; i < 3; i++) {
-        if (relatorioRacao[i]->name == "Racao Recria") {
+        if (relatorioRacao[i] != nullptr && relatorioRacao[i]->name == "Racao Recria") {
             precoRacao = relatorioRacao[i]->preco;
             break;
         }
@@ -137,6 +137,7 @@ double Bezerro::calcularGastoDiario(double precoLeite, SacaRacao** relatorioRaca
 }
 
 double Bezerro::calcularReceitaDiaria(double valorMercado) {
+    if (EmQuarentena) return 0.0;
     double agio = 0.05; // calculo com base na idade do animal ganho de peso diario
     if(idadeMeses<=8) (sexo=='M') ? agio=0.22 : agio=0.15;
     else if(idadeMeses<=14) (sexo=='M') ? agio=0.12 : agio=0.08;

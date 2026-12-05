@@ -166,6 +166,10 @@ Farm::Farm(std::string s, std::string l, User* propr) {
 
     qtdTotalDeAnimais = 0;
     qtdBaixas = 0;
+    baixas = nullptr;
+    qtdBaixasLista = 0;
+    capacidadeBaixas = 0;
+    gastoAcumuladoMedicamentos = 0.0;
     saldoCaixa = 0.0;
     lucroAcumuladoVendas = 0.0;
     prejuizoAcumuladoMortes = 0.0;
@@ -173,6 +177,7 @@ Farm::Farm(std::string s, std::string l, User* propr) {
     proximoIdAnimal = obterMaiorProximoIdGlobal();
 
     carregarAncestrais();
+    carregarFinanceiro();
 }
 
 ContagemRebanho Farm::getContagemGlobalPorTipo() const {
@@ -239,15 +244,26 @@ void Farm::emitirRelatorioOperacional() {
 }
 
 void Farm::emitirRelatorioBreakEvenEVendas() {
-    double lucroDia = calcularLucroGeralDiario();
+    double receitaDia = calcularReceitaTotalDiariaFazenda();
+    double gastoDia = calcularGastoTotalDiarioFazenda();
+    double lucroDia = receitaDia - gastoDia;
 
     std::cout << std::fixed << std::setprecision(2);
     std::cout << "\n--- Caixa e Break-Even ---" << std::endl;
-    std::cout << "  Saldo em caixa: R$ " << saldoCaixa << std::endl;
-    std::cout << "  Total em vendas: R$ " << lucroAcumuladoVendas << std::endl;
-    std::cout << "  Prejuizo acumulado: R$ " << prejuizoAcumuladoMortes << std::endl;
-    std::cout << "  Lucro por dia: R$ " << lucroDia << std::endl;
 
+    std::cout << "\nFinanceiro diario (ritmo atual):" << std::endl;
+    std::cout << "  Receita diaria: R$ " << receitaDia << std::endl;
+    std::cout << "  Gasto diario:   R$ " << gastoDia << std::endl;
+    std::cout << "  Lucro/prejuizo diario liquido: R$ " << lucroDia << std::endl;
+
+    std::cout << "\nCaixa e acumulados:" << std::endl;
+    std::cout << "  Saldo em caixa: R$ " << saldoCaixa << std::endl;
+    std::cout << "  Total recebido em vendas: R$ " << lucroAcumuladoVendas << std::endl;
+    std::cout << "  Prejuizo acumulado em mortes: R$ " << prejuizoAcumuladoMortes << std::endl;
+    std::cout << "  Total de baixas: " << qtdBaixas << std::endl;
+    std::cout << "  Gasto acumulado com medicamentos: R$ " << gastoAcumuladoMedicamentos << std::endl;
+
+    std::cout << std::endl;
     if (saldoCaixa >= 0.0) {
         std::cout << "Situacao: Caixa positivo, ponto de equilibrio ja atingido." << std::endl;
     } else if (lucroDia > 0.0) {
@@ -260,6 +276,9 @@ void Farm::emitirRelatorioBreakEvenEVendas() {
     } else {
         std::cout << "Situacao: Operacao diaria no prejuizo, nao tem como empatar o caixa assim." << std::endl;
     }
+
+    std::cout << "\nBaixas registradas:" << std::endl;
+    exibirBaixas();
 }
 
 Farm::~Farm() {
@@ -270,6 +289,10 @@ Farm::~Farm() {
         delete[] area;
     }
     delete[] ancestrais;
+    for (int i = 0; i < qtdBaixasLista; i++) {
+        delete baixas[i];
+    }
+    delete[] baixas;
 }
 
 static std::string formatarTextoFarmSalvar(std::string texto) {
@@ -353,6 +376,267 @@ void Farm::salvarAncestrais() const {
     temp.close();
     std::remove("./data/ancestrais.txt");
     std::rename("./data/ancestrais_temp.txt", "./data/ancestrais.txt");
+}
+
+// ---------------------------------------------------------------------------
+// Financeiro: baixas (vendas e mortes), compra e medicamento
+// A lista de baixas e o gasto acumulado com medicamentos ficam num arquivo auxiliar
+// (./data/financeiro.txt) para nao mudar o formato de fazendas.txt nem dos arquivos de animais.
+//   B <dono> <fazenda> <idAnimal> <tipoAnimal> <tipoBaixa 0=venda 1=morte> <valorRecebido> <custoInvestido> <dia>
+//   M <dono> <fazenda> <gastoAcumuladoMedicamentos>
+// ---------------------------------------------------------------------------
+
+// arroba de referencia do animal (mesma regra de recalcularValoresVenda)
+static double arrobaDeReferencia(const Animal* a, User* u) {
+    const std::string tipo = a->getTipo();
+    if (tipo == "vaca" || (tipo == "bezerro" && a->getSexo() == 'F')) {
+        return u->getCotacaoArrobaVaca();
+    }
+    return u->getCotacaoArrobaBoi();
+}
+
+void Farm::adicionarBaixaNaLista(RegistroBaixa* baixa) {
+    if (qtdBaixasLista == capacidadeBaixas) {
+        int novaCap = (capacidadeBaixas == 0) ? 8 : capacidadeBaixas * 2;
+        RegistroBaixa** novo = new RegistroBaixa*[novaCap];
+        for (int i = 0; i < qtdBaixasLista; i++) {
+            novo[i] = baixas[i];
+        }
+        delete[] baixas;
+        baixas = novo;
+        capacidadeBaixas = novaCap;
+    }
+    baixas[qtdBaixasLista++] = baixa;
+}
+
+void Farm::carregarFinanceiro() {
+    for (int i = 0; i < qtdBaixasLista; i++) {
+        delete baixas[i];
+    }
+    delete[] baixas;
+    baixas = nullptr;
+    qtdBaixasLista = 0;
+    capacidadeBaixas = 0;
+    gastoAcumuladoMedicamentos = 0.0;
+
+    if (proprietario == nullptr) return;
+    std::ifstream arq("./data/financeiro.txt");
+    if (!arq.is_open()) return;
+
+    const std::string idDono = proprietario->getId();
+    std::string tipoRegistro;
+    while (arq >> tipoRegistro) {
+        std::string donoLido, fazendaLida;
+        if (!(arq >> donoLido >> fazendaLida)) break;
+        bool ehDestaFazenda = formatarTextoFarmCarregar(donoLido) == idDono &&
+                              formatarTextoFarmCarregar(fazendaLida) == nome;
+
+        if (tipoRegistro == "B") {
+            std::string idLido, tipoLido;
+            int tipoBaixa, diaLido;
+            double valorLido, custoLido;
+            if (!(arq >> idLido >> tipoLido >> tipoBaixa >> valorLido >> custoLido >> diaLido)) break;
+            if (ehDestaFazenda) {
+                adicionarBaixaNaLista(new RegistroBaixa(formatarTextoFarmCarregar(idLido),
+                                                        formatarTextoFarmCarregar(tipoLido),
+                                                        (tipoBaixa == 1) ? MORTE : VENDA,
+                                                        valorLido, custoLido, diaLido));
+            }
+        } else if (tipoRegistro == "M") {
+            double totalLido;
+            if (!(arq >> totalLido)) break;
+            if (ehDestaFazenda) gastoAcumuladoMedicamentos = totalLido;
+        } else {
+            break;
+        }
+    }
+}
+
+void Farm::salvarFinanceiro() const {
+    if (proprietario == nullptr) return;
+    const std::string idDono = proprietario->getId();
+    const std::string caminho = "./data/financeiro.txt";
+    const std::string caminhoTemp = "./data/financeiro_temp.txt";
+
+    std::filesystem::create_directories("./data");
+    std::ifstream leitura(caminho);
+    std::ofstream temp(caminhoTemp);
+    if (!temp.is_open()) {
+        throw std::runtime_error("Falha ao criar arquivo temporario do financeiro.");
+    }
+
+    try {
+        temp << std::setprecision(10);
+
+        // preserva as linhas das outras fazendas
+        if (leitura.is_open()) {
+            std::string tipoRegistro;
+            while (leitura >> tipoRegistro) {
+                std::string donoLido, fazendaLida;
+                if (!(leitura >> donoLido >> fazendaLida)) break;
+                bool ehDestaFazenda = formatarTextoFarmCarregar(donoLido) == idDono &&
+                                      formatarTextoFarmCarregar(fazendaLida) == nome;
+
+                if (tipoRegistro == "B") {
+                    std::string idLido, tipoLido;
+                    int tipoBaixa, diaLido;
+                    double valorLido, custoLido;
+                    if (!(leitura >> idLido >> tipoLido >> tipoBaixa >> valorLido >> custoLido >> diaLido)) break;
+                    if (!ehDestaFazenda) {
+                        temp << "B " << donoLido << " " << fazendaLida << " " << idLido << " " << tipoLido << " "
+                             << tipoBaixa << " " << valorLido << " " << custoLido << " " << diaLido << "\n";
+                    }
+                } else if (tipoRegistro == "M") {
+                    double totalLido;
+                    if (!(leitura >> totalLido)) break;
+                    if (!ehDestaFazenda) {
+                        temp << "M " << donoLido << " " << fazendaLida << " " << totalLido << "\n";
+                    }
+                } else {
+                    break;
+                }
+            }
+            leitura.close();
+        }
+
+        // grava as desta fazenda
+        for (int i = 0; i < qtdBaixasLista; i++) {
+            temp << "B " << formatarTextoFarmSalvar(idDono) << " " << formatarTextoFarmSalvar(nome) << " "
+                 << formatarTextoFarmSalvar(baixas[i]->get_IdAnimal()) << " "
+                 << formatarTextoFarmSalvar(baixas[i]->get_TipoAnimal()) << " "
+                 << (baixas[i]->foiMorte() ? 1 : 0) << " "
+                 << baixas[i]->get_ValorRecebido() << " "
+                 << baixas[i]->get_CustoInvestido() << " "
+                 << baixas[i]->get_DiaBaixa() << "\n";
+        }
+        if (gastoAcumuladoMedicamentos > 0.0) {
+            temp << "M " << formatarTextoFarmSalvar(idDono) << " " << formatarTextoFarmSalvar(nome) << " "
+                 << gastoAcumuladoMedicamentos << "\n";
+        }
+    } catch (...) {
+        if (leitura.is_open()) leitura.close();
+        temp.close();
+        std::remove(caminhoTemp.c_str());
+        throw;
+    }
+
+    temp.close();
+    std::remove(caminho.c_str());
+    std::rename(caminhoTemp.c_str(), caminho.c_str());
+}
+
+double Farm::getGastoAcumuladoMedicamentos() const {
+    return gastoAcumuladoMedicamentos;
+}
+
+void Farm::exibirBaixas() const {
+    std::cout << std::fixed << std::setprecision(2);
+    if (qtdBaixasLista == 0) {
+        std::cout << "  Nenhuma baixa registrada." << std::endl;
+        return;
+    }
+    for (int i = 0; i < qtdBaixasLista; i++) {
+        std::cout << "  ";
+        baixas[i]->exibir();
+    }
+}
+
+// custo estimado ate a baixa = custo sanitario + gasto diario individual x dias simulados.
+// O animal nao guarda o preco de compra nem a data de entrada, entao esses dois nao entram.
+double Farm::estimarCustoInvestido(Animal* a, Area* areaDoAnimal) {
+    double custo = a->getHistorico().get_CustoTotal();
+    if (areaDoAnimal != nullptr && diaAtualSimulacao > 0) {
+        double gastoDia = areaDoAnimal->getGastoIndividual(a->getId(), proprietario->getPrecoLeite(),
+                                                           proprietario->getRelatorioRacao());
+        custo += gastoDia * diaAtualSimulacao;
+    }
+    return custo;
+}
+
+void Farm::comprarAnimal(Animal* animalComprado, const std::string& nomeArea, double valorCompra) {
+    if (animalComprado == nullptr) {
+        throw std::invalid_argument("Nao e possivel comprar um animal nulo!");
+    }
+    if (valorCompra < 0.0) {
+        throw std::invalid_argument("O valor da compra nao pode ser negativo!");
+    }
+    // valida e insere primeiro: se falhar (area inexistente, id repetido) o caixa nao e debitado
+    adicionarAnimalNaArea(nomeArea, animalComprado);
+    saldoCaixa -= valorCompra;
+}
+
+bool Farm::aplicarMedicamentoNoAnimal(const std::string& idAnimal, const Medicamento& med) {
+    Animal* animal = buscarAnimalGlobal(idAnimal);
+    if (!animal->aplicarMedicamento(med, diaAtualSimulacao)) {
+        return false;
+    }
+    saldoCaixa -= med.get_custo();
+    gastoAcumuladoMedicamentos += med.get_custo();
+    return true;
+}
+
+double Farm::venderAnimal(std::string id, double precoNegociado) {
+    if (proprietario == nullptr) {
+        throw std::runtime_error("Proprietario nao definido na fazenda!");
+    }
+    if (precoNegociado < 0.0) {
+        throw std::invalid_argument("O preco negociado nao pode ser negativo!");
+    }
+
+    Animal* animal = buscarAnimalGlobal(id);
+    Area* areaDoAnimal = buscarAreaDoAnimal(id);
+    if (areaDoAnimal == nullptr) {
+        throw std::runtime_error("Area do animal nao encontrada!");
+    }
+    if (animal->getQuarentena()) {
+        throw std::runtime_error("Animal em quarentena nao pode ser vendido!");
+    }
+    if (animal->emCarencia()) {
+        throw std::runtime_error("Animal em carencia sanitaria nao pode ser vendido!");
+    }
+
+    // preco negociado (> 0) ou valor de mercado sugerido pela subclasse
+    double valorVenda = precoNegociado;
+    if (valorVenda <= 0.0) {
+        valorVenda = animal->calcularValorVendaSugerido(arrobaDeReferencia(animal, proprietario),
+                                                        proprietario->getPrecoLeite());
+    }
+    double custoInvestido = estimarCustoInvestido(animal, areaDoAnimal);
+    std::string tipo = animal->getTipo();
+
+    // o animal e deletado aqui: tudo que precisamos dele ja foi copiado acima
+    marcarAncestralRemovido(id, "vendido");
+    areaDoAnimal->removerAnimal(id);
+    limpezaDeAncestrais();
+
+    saldoCaixa += valorVenda;
+    lucroAcumuladoVendas += valorVenda;
+    adicionarBaixaNaLista(new RegistroBaixa(id, tipo, VENDA, valorVenda, custoInvestido, diaAtualSimulacao));
+    qtdBaixas++;
+    return valorVenda;
+}
+
+void Farm::registrarMorte(std::string id) {
+    if (proprietario == nullptr) {
+        throw std::runtime_error("Proprietario nao definido na fazenda!");
+    }
+
+    Animal* animal = buscarAnimalGlobal(id);
+    Area* areaDoAnimal = buscarAreaDoAnimal(id);
+    if (areaDoAnimal == nullptr) {
+        throw std::runtime_error("Area do animal nao encontrada!");
+    }
+
+    double custoInvestido = estimarCustoInvestido(animal, areaDoAnimal);
+    std::string tipo = animal->getTipo();
+
+    marcarAncestralRemovido(id, "morto");
+    areaDoAnimal->removerAnimal(id);
+    limpezaDeAncestrais();
+
+    prejuizoAcumuladoMortes += custoInvestido;
+    adicionarBaixaNaLista(new RegistroBaixa(id, tipo, MORTE, 0.0, custoInvestido, diaAtualSimulacao));
+    qtdBaixas++;
 }
 
 void Farm::registrarOuAtualizarAncestral(const SnapshotAncestral& snap) {
@@ -1058,6 +1342,9 @@ void Farm::salvarFazenda() {
 
     //Salva tabela compartilhada de ancestrais (ja filtrada e limpa)
     salvarAncestrais();
+
+    //Salva baixas e gasto acumulado com medicamentos
+    salvarFinanceiro();
 
     //Salva dados da fazenda
     std::ifstream leituraFaz("./data/fazendas.txt");

@@ -77,7 +77,7 @@ double Boicorte::calcularSacosDiarios(SacaRacao** relatorioRacao) const {
     std::string tipo = getTipoRacao();
     double pesoSaco = 0.0;
     for (int i = 0; i < 3; i++) {
-        if (relatorioRacao[i]->name == tipo) {
+        if (relatorioRacao[i] != nullptr && relatorioRacao[i]->name == tipo) {
             pesoSaco = relatorioRacao[i]->peso;
             break;
         }
@@ -95,7 +95,7 @@ double Boicorte::calcularGastoDiario([[maybe_unused]] double precoLeite, SacaRac
     std::string tipo = getTipoRacao();
     double precoRacao = 0.0;
     for (int i = 0; i < 3; i++) {
-        if (relatorioRacao[i]->name == tipo) {
+        if (relatorioRacao[i] != nullptr && relatorioRacao[i]->name == tipo) {
             precoRacao = relatorioRacao[i]->preco;
             break;
         }
@@ -104,6 +104,7 @@ double Boicorte::calcularGastoDiario([[maybe_unused]] double precoLeite, SacaRac
 }
 
 double Boicorte::calcularReceitaDiaria(double valorMercado) { //precoLeite alias precoArroba
+    if (EmQuarentena) return 0.0;
     if(faseEngorda){
         return ((rendimentoCarcaca*1.4)/15) * valorMercado;
     }

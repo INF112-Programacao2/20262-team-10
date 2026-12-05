@@ -84,7 +84,7 @@ double Vaca::calcularGastoDiario([[maybe_unused]] double precoLeite, SacaRacao**
 }
 
 double Vaca::calcularReceitaDiaria(double valorMercado) {
-    if (emLactacao && !EmQuarentena) {
+    if (emLactacao && !EmQuarentena && !emCarencia()) {
         return producaoLeiteDia * valorMercado;
     }
     return 0.0;

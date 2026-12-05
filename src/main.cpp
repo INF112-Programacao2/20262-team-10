@@ -658,6 +658,7 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
         << "[4] Remover Animal (Venda / Morte / Saida)\n"
         << "[5] Consultar Genealogia (Ancestrais e Filhos)\n"
         << "[6] Emitir Certificado do Animal (.txt)\n"
+        << "[7] Aplicar Medicamento (debita do caixa)\n"
         << "[0] Voltar\n"
         << "Opcao: ";
 
@@ -707,6 +708,14 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
             if (!(std::cin >> vacinas) || vacinas < 0) {
                 limparBuffer();
                 throw std::invalid_argument("Quantidade de vacinas invalida. Nao pode ser negativa.");
+            }
+            limparBuffer();
+
+            double valorCompra = 0.0;
+            std::cout << "Valor de compra (R$) [0 = animal que ja pertencia a fazenda]: ";
+            if (!(std::cin >> valorCompra) || valorCompra < 0.0) {
+                limparBuffer();
+                throw std::invalid_argument("Valor de compra invalido. Nao pode ser negativo.");
             }
             limparBuffer();
 
@@ -794,7 +803,11 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
 
             try {
                 if (novoAnimal != nullptr) {
-                    fazendaAtual->adicionarAnimalNaArea(areaDestino, novoAnimal);
+                    if (valorCompra > 0.0) {
+                        fazendaAtual->comprarAnimal(novoAnimal, areaDestino, valorCompra);
+                    } else {
+                        fazendaAtual->adicionarAnimalNaArea(areaDestino, novoAnimal);
+                    }
                     alterou = true;
                 }
             } catch (...) {
@@ -942,14 +955,33 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
             if (motivo == 1) statusSaida = "vendido";
             else if (motivo == 2) statusSaida = "morto";
 
+            double precoNegociado = 0.0;
+            if (motivo == 1) {
+                std::cout << "Preco negociado da venda (R$) [0 = valor de mercado sugerido]: ";
+                if (!(std::cin >> precoNegociado) || precoNegociado < 0.0) {
+                    limparBuffer();
+                    throw std::invalid_argument("Preco invalido. Nao pode ser negativo.");
+                }
+                limparBuffer();
+            }
+
             char confirma;
             std::cout << "Tem certeza que deseja remover o animal '" << id << "' (" << statusSaida << ")? [S/N]: ";
             std::cin >> confirma;
             limparBuffer();
             if (confirma == 'S' || confirma == 's') {
-                fazendaAtual->marcarAncestralRemovido(id, statusSaida);
-                areaAlvo->removerAnimal(id);
-                fazendaAtual->limpezaDeAncestrais();
+                if (motivo == 1) {
+                    double valorVenda = fazendaAtual->venderAnimal(id, precoNegociado);
+                    std::cout << std::fixed << std::setprecision(2)
+                              << "Venda registrada: R$ " << valorVenda << " creditados no caixa.\n";
+                } else if (motivo == 2) {
+                    fazendaAtual->registrarMorte(id);
+                    std::cout << "Morte registrada.\n";
+                } else {
+                    fazendaAtual->marcarAncestralRemovido(id, statusSaida);
+                    areaAlvo->removerAnimal(id);
+                    fazendaAtual->limpezaDeAncestrais();
+                }
                 alterou = true;
             } else {
                 std::cout << "Remocao cancelada.\n";
@@ -979,6 +1011,56 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
 
             std::string caminho = GerenciadorCertificado::emitirCertificado(*fazendaAtual, animal);
             std::cout << "Certificado emitido em: " << caminho << "\n";
+            pausarTela();
+        }
+        else if (opcao == 7) {
+            std::string id, nomeMedicamento;
+            int categoriaOp, intervalo, carencia;
+            double custo;
+
+            std::cout << "ID do Animal: ";
+            std::cin >> id;
+            limparBuffer();
+
+            std::cout << "Nome do medicamento: ";
+            std::getline(std::cin >> std::ws, nomeMedicamento);
+
+            std::cout << "Categoria ([1] Vacina | [2] Antibiotico | [3] Vermifugo | [4] Anti-inflamatorio | [5] Outro): ";
+            if (!(std::cin >> categoriaOp) || categoriaOp < 1 || categoriaOp > 5) {
+                limparBuffer();
+                throw std::invalid_argument("Categoria invalida.");
+            }
+            limparBuffer();
+
+            std::cout << "Intervalo entre doses em dias (0 = dose unica): ";
+            if (!(std::cin >> intervalo)) {
+                limparBuffer();
+                throw std::invalid_argument("Intervalo invalido.");
+            }
+            limparBuffer();
+
+            std::cout << "Custo da dose (R$): ";
+            if (!(std::cin >> custo)) {
+                limparBuffer();
+                throw std::invalid_argument("Custo invalido.");
+            }
+            limparBuffer();
+
+            std::cout << "Dias de carencia: ";
+            if (!(std::cin >> carencia)) {
+                limparBuffer();
+                throw std::invalid_argument("Carencia invalida.");
+            }
+            limparBuffer();
+
+            Medicamento med(nomeMedicamento, static_cast<CategoriaMedicamento>(categoriaOp - 1), intervalo, custo, carencia);
+            if (fazendaAtual->aplicarMedicamentoNoAnimal(id, med)) {
+                alterou = true;
+                std::cout << std::fixed << std::setprecision(2)
+                          << "Medicamento aplicado. R$ " << custo << " debitados do caixa.\n";
+            } else {
+                std::cout << "Nao foi possivel aplicar: dose unica ja aplicada ou intervalo minimo entre doses nao respeitado.\n";
+            }
             pausarTela();
         }
         else {
