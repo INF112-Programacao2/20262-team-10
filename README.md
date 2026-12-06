@@ -243,4 +243,53 @@ make clean
 ```
 
 ---
+
+-------MODO HEADLESS-------
+
+O sistema pode executar sem login/menu interativo pelo teclado:
+
+./bin/main --headless entrada.txt saida.txt
+
+O arquivo de entrada aceita um comando por linha. Linhas vazias e iniciadas por # sao ignoradas. Exemplo:
+
+# Cria um usuario para o processamento em lote (login, senha, nome, perfil)
+USUARIO operador senha123 Fazendairo administrador
+FAZENDA FazendaTeste Vicosa
+AREA Pasto1 bom 10
+ANIMAL Pasto1 boicorte AUTO 420 24 1 0.55
+ANIMAL Pasto1 vaca AUTO 500 36 1 12.5
+SIMULAR 30
+RELATORIOS
+FIM
+
+Tambem e possivel autenticar um usuario existente com LOGIN <login> <senha> e carregar sua fazenda com FAZENDA <nome>. Se a fazenda nao existir, FAZENDA <nome> <localizacao> cria uma nova.
+
+Comandos suportados:
+
+    AREA <nome> <estado_pasto> <hectares>
+
+    ANIMAL <area> <tipo> <AUTO|id> ... — usa o mesmo formato de importacao legado (vaca, touro, boicorte ou bezerro).
+
+    ANCESTRAL ... — usa o formato legado de snapshot ancestral.
+
+    TRANSFERIR <id_animal> <area_destino>
+
+    VENDER <id_animal> [preco_negociado]
+
+    MORTE <id_animal>
+
+    COBERTURA <id_touro> <id_vaca>
+
+    NASCIMENTO <id_vaca> <area> <M|F> <peso>
+
+    PROMOVER
+
+    SIMULAR <dias> — executa o Motor do Tempo sem consulta interativa de cotacao.
+
+    RELATORIOS — emite relatorio operacional, break-even e rankings Top 10.
+
+    FIM — encerra o roteiro (os relatorios sao emitidos automaticamente se RELATORIOS nao tiver sido chamado).
+
+O log da execucao e os relatorios sao gravados em saida.txt. Os dados da fazenda e do usuario sao persistidos nos arquivos data/ do diretorio de execucao, assim como na CLI normal. Para evitar alterar os dados reais durante testes, execute em uma copia isolada do diretorio do projeto.
+
 *Documentação atualizada conforme o código-fonte do repositório — INF 112, Universidade Federal de Viçosa (UFV).*

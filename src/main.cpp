@@ -7,6 +7,8 @@
 #include <limits>
 #include <string>
 #include <iomanip>
+#include <memory>
+#include <chrono>
 #include "farm.hpp"
 #include "user.hpp"
 #include "vaca.hpp"
@@ -1375,7 +1377,147 @@ void menuAvancarTempo(Farm* fazendaAtual, User* usuarioAtual, bool& alterou) {
     pausarTela();
 }
 
+static int executarModoHeadless(const std::string& entradaPath, const std::string& saidaPath) {
+    std::ifstream entrada(entradaPath);
+    if (!entrada.is_open()) throw std::runtime_error("Nao foi possivel abrir a entrada: " + entradaPath);
+    std::ofstream saida(saidaPath, std::ios::out | std::ios::trunc);
+    if (!saida.is_open()) throw std::runtime_error("Nao foi possivel criar a saida: " + saidaPath);
+
+    std::streambuf* coutOriginal = std::cout.rdbuf(saida.rdbuf());
+    std::unique_ptr<User> usuario;
+    std::unique_ptr<Farm> fazenda;
+    std::string linha;
+    int numeroLinha = 0;
+    bool gerouRelatorios = false;
+    std::filesystem::path arquivoTemporario;
+
+    try {
+        std::cout << "=== EXECUCAO HEADLESS ===\nArquivo de entrada: " << entradaPath << "\n\n";
+        while (std::getline(entrada, linha)) {
+            ++numeroLinha;
+            if (!linha.empty() && linha.back() == '\r') linha.pop_back();
+            if (linha.empty() || linha[0] == '#') continue;
+            std::istringstream iss(linha);
+            std::string comando;
+            iss >> comando;
+
+            if (comando == "USUARIO") {
+                std::string login, senha, nome, perfil;
+                if (!(iss >> login >> senha >> nome >> perfil))
+                    throw std::runtime_error("USUARIO exige: USUARIO <login> <senha> <nome_sem_espacos> <perfil>");
+                usuario.reset(User::carregarUsuario(login, senha));
+                if (!usuario) {
+                    usuario.reset(new User(login, senha, nome, perfil));
+                    usuario->salvarEmArquivo();
+                    std::cout << "[OK] Usuario criado para execucao: " << nome << "\n";
+                } else {
+                    std::cout << "[OK] Usuario autenticado: " << usuario->getNomeProprietario() << "\n";
+                }
+            } else if (comando == "LOGIN") {
+                std::string login, senha;
+                if (!(iss >> login >> senha)) throw std::runtime_error("LOGIN exige: LOGIN <usuario> <senha>");
+                usuario.reset(User::carregarUsuario(login, senha));
+                if (!usuario) throw std::runtime_error("Falha no LOGIN: credenciais invalidas");
+                std::cout << "[OK] Usuario autenticado: " << usuario->getNomeProprietario() << "\n";
+            } else if (comando == "FAZENDA") {
+                std::string nome, localizacao;
+                if (!usuario) throw std::runtime_error("USUARIO ou LOGIN deve aparecer antes de FAZENDA");
+                if (!(iss >> nome)) throw std::runtime_error("FAZENDA exige: FAZENDA <nome> [localizacao]");
+                fazenda.reset(Farm::carregarFazenda(usuario.get(), nome));
+                if (!fazenda) {
+                    if (!(iss >> localizacao)) localizacao = "Nao_informada";
+                    fazenda.reset(new Farm(nome, localizacao, usuario.get()));
+                    fazenda->salvarFazenda();
+                    std::cout << "[OK] Fazenda criada: " << nome << "\n";
+                } else {
+                    std::cout << "[OK] Fazenda carregada: " << nome << "\n";
+                }
+            } else {
+                if (!fazenda || !usuario) throw std::runtime_error("Informe LOGIN e FAZENDA antes dos comandos operacionais");
+                if (comando == "AREA" || comando == "ANIMAL" || comando == "ANCESTRAL") {
+                    // mantem exatamente o formato do importador
+                    std::ostringstream linhaImportacao;
+                    linhaImportacao << linha << '\n';
+                    const auto nonce = std::chrono::high_resolution_clock::now().time_since_epoch().count();
+                    arquivoTemporario = std::filesystem::temp_directory_path() /
+                        ("farmmanager_headless_" + std::to_string(nonce) + "_" + std::to_string(numeroLinha) + ".txt");
+                    {
+                        std::ofstream arq(arquivoTemporario);
+                        if (!arq) throw std::runtime_error("Nao foi possivel criar arquivo temporario de importacao");
+                        arq << linhaImportacao.str();
+                    }
+                    importarArquivoEmLote(fazenda.get(), arquivoTemporario.string());
+                    std::filesystem::remove(arquivoTemporario);
+                    arquivoTemporario.clear();
+                } else if (comando == "TRANSFERIR") {
+                    std::string id, destino;
+                    if (!(iss >> id >> destino)) throw std::runtime_error("TRANSFERIR exige: TRANSFERIR <id> <area_destino>");
+                    fazenda->transferirAnimalEntreAreas(id, destino);
+                } else if (comando == "VENDER") {
+                    std::string id; double preco = 0.0;
+                    if (!(iss >> id)) throw std::runtime_error("VENDER exige: VENDER <id> [preco]");
+                    iss >> preco; fazenda->venderAnimal(id, preco);
+                } else if (comando == "MORTE") {
+                    std::string id; if (!(iss >> id)) throw std::runtime_error("MORTE exige: MORTE <id>");
+                    fazenda->registrarMorte(id);
+                } else if (comando == "COBERTURA") {
+                    std::string touro, vaca; if (!(iss >> touro >> vaca)) throw std::runtime_error("COBERTURA exige: COBERTURA <id_touro> <id_vaca>");
+                    fazenda->realizarCobertura(touro, vaca);
+                } else if (comando == "NASCIMENTO") {
+                    std::string mae, area; char sexo; double peso;
+                    if (!(iss >> mae >> area >> sexo >> peso)) throw std::runtime_error("NASCIMENTO exige: NASCIMENTO <id_mae> <area> <M|F> <peso>");
+                    std::cout << "Nascimento registrado: " << fazenda->registrarNascimento(mae, area, static_cast<char>(std::toupper(static_cast<unsigned char>(sexo))), peso) << "\n";
+                } else if (comando == "SIMULAR") {
+                    int dias; if (!(iss >> dias)) throw std::runtime_error("SIMULAR exige: SIMULAR <dias>");
+                    CenarioDolar cenario; cenario.referencia = usuario->getCotacaoDolar(); cenario.atual = cenario.referencia;
+                    fazenda->avancarDiaSimulacao(dias, cenario);
+                } else if (comando == "RELATORIOS" || comando == "RELATORIO") {
+                    fazenda->emitirRelatorioOperacional();
+                    fazenda->emitirRelatorioBreakEvenEVendas();
+                    fazenda->listarTopAnimaisPorScore(10);
+                    fazenda->listarTopAnimaisPorValorVenda(10);
+                    gerouRelatorios = true;
+                } else if (comando == "FIM") {
+                    break;
+                } else {
+                    throw std::runtime_error("Comando desconhecido: " + comando);
+                }
+            }
+        }
+        if (!fazenda || !usuario) throw std::runtime_error("Entrada deve definir LOGIN e FAZENDA");
+        if (!gerouRelatorios) {
+            fazenda->emitirRelatorioOperacional();
+            fazenda->emitirRelatorioBreakEvenEVendas();
+            fazenda->listarTopAnimaisPorScore(10);
+            fazenda->listarTopAnimaisPorValorVenda(10);
+        }
+        fazenda->salvarFazenda();
+        usuario->salvarEmArquivo();
+        std::cout << "\n[SUCESSO] Execucao headless concluida. Dia atual: " << fazenda->getDiaAtualSimulacao() << "\n";
+        std::cout.rdbuf(coutOriginal);
+        saida.close();
+        return 0;
+    } catch (const std::exception& e) {
+        if (!arquivoTemporario.empty()) {
+            std::error_code erroRemocao;
+            std::filesystem::remove(arquivoTemporario, erroRemocao);
+        }
+        std::cout << "\n[ERRO] Linha " << numeroLinha << ": " << e.what() << "\n";
+        std::cout.rdbuf(coutOriginal);
+        saida.close();
+        return 1;
+    }
+}
+
 int main(int argc, char* argv[]) {
+    if (argc == 4 && std::string(argv[1]) == "--headless") {
+        try { return executarModoHeadless(argv[2], argv[3]); }
+        catch (const std::exception& e) { std::cerr << "Erro headless: " << e.what() << "\n"; return 1; }
+    }
+    if (argc > 2) {
+        std::cerr << "Uso: ./bin/main [arquivo_importacao.txt] | --headless entrada.txt saida.txt\n";
+        return 2;
+    }
     bool sistemaOk = true;
     bool importouArquivoInicial = false;
 
