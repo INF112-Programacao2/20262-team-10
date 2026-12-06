@@ -23,7 +23,10 @@ struct CenarioDolar {
     // multiplicador do preco da racao: 1 + participacao * variacao do dolar
     double fatorRacao(double participacao) const { return 1.0 + participacao * variacao(); }
 };
-class Farm {
+
+class AreaQuarentena;
+
+class Farm{
     private:
         // identificadores
         std::string nome;
@@ -68,6 +71,10 @@ class Farm {
         // desgaste do pasto fica num arquivo auxiliar para nao mudar o formato de areas.txt
         void salvarDesgastePasto() const;
         void carregarDesgastePasto();
+        // configuracao e fichas da quarentena
+        void salvarQuarentena() const;
+        void carregarFichasQuarentena();
+        void reconciliarQuarentena();
         void carregarFinanceiro();
         void salvarFinanceiro() const;
         void adicionarBaixaNaLista(RegistroBaixa* baixa);
@@ -112,6 +119,7 @@ class Farm {
         Area* buscarAreaDoAnimal(const std::string& id) const;
         bool transferirAnimalEntreAreas(std::string idAnimal, std::string nomeArea);
         bool transferirLoteDeAnimaisEntreAreas(std::string* ids, int qtdAnimais, std::string areaDestino);
+        AreaQuarentena* buscarAreaQuarentena() const;
         bool enviarParaQuarentena(std::string motivo, std::string idAnimal, int dias);
         bool liberarDaQuarentena(std::string idAnimal);
         int promoverAnimalGlobal();

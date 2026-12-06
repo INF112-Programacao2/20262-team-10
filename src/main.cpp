@@ -16,7 +16,9 @@
 #include "bezerro.hpp"
 #include "boicorte.hpp"
 #include "certificado.hpp"
+#include "areaQuarentena.hpp"
 #include "parserplanilha.hpp"
+
 
 void limparTela() {
     std::cout << "\033[2J\033[H" << std::flush;
@@ -1532,6 +1534,114 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
     }
 }
 
+void menuQuarentena(Farm* fazendaAtual, bool& alterou){
+    while (true){
+        limparTela();
+        std::cout << "=== QUARENTENA ===\n"
+        << "[1] Criar Area de Quarentena\n"
+        << "[2] Enviar Animal para Quarentena\n"
+        << "[3] Listar Pacientes\n"
+        << "[4] Dar Alta (liberar animal)\n"
+        << "[0] Voltar\n"
+        << "Opcao: ";
+
+        int opcao;
+        std::cin >> opcao;
+        if (std::cin.fail()){
+            limparBuffer();
+            continue;
+        }
+        limparBuffer();
+
+        if (opcao == 0) break;
+
+        if (opcao == 1) {
+            if (fazendaAtual->buscarAreaQuarentena() != nullptr){
+                std::cout << "Ja existe uma area de quarentena nesta fazenda.\n";
+            } 
+            else{
+                std::string nomeArea, crmv;
+                double hectares;
+                int nivel;
+
+                std::cout << "Nome da area de quarentena: ";
+                std::getline(std::cin >> std::ws, nomeArea);
+                std::cout << "Tamanho (hectares): ";
+                if (!(std::cin >> hectares)) {
+                    limparBuffer();
+                    throw std::invalid_argument("Entrada invalida. Hectares devem ser um numero.");
+                }
+                limparBuffer();
+                std::cout << "Nivel de bioseguranca (1 a 3): ";
+                if (!(std::cin >> nivel)) {
+                    limparBuffer();
+                    throw std::invalid_argument("Nivel de bioseguranca invalido.");
+                }
+                limparBuffer();
+                std::cout << "CRMV do veterinario responsavel: ";
+                std::getline(std::cin >> std::ws, crmv);
+
+                AreaQuarentena* novaQuarentena = new AreaQuarentena(nomeArea, hectares, nivel, crmv);
+                try {
+                    fazendaAtual->adicionarArea(novaQuarentena);
+                    alterou = true;
+                } catch (...) {
+                    delete novaQuarentena;
+                    throw;
+                }
+            }
+            pausarTela();
+        }
+        else if (opcao == 2){
+            std::string id, motivo;
+            int dias;
+
+            std::cout << "ID do animal: ";
+            std::cin >> id;
+            limparBuffer();
+            std::cout << "Motivo da quarentena: ";
+            std::getline(std::cin >> std::ws, motivo);
+            std::cout << "Dias de quarentena: ";
+            if (!(std::cin >> dias)) {
+                limparBuffer();
+                throw std::invalid_argument("Dias invalidos.");
+            }
+            limparBuffer();
+
+            if (fazendaAtual->enviarParaQuarentena(motivo, id, dias)){
+                alterou = true;
+            }
+            pausarTela();
+        }
+        else if (opcao == 3){
+            AreaQuarentena* quarentena = fazendaAtual->buscarAreaQuarentena();
+            if (quarentena == nullptr) {
+                std::cout << "Nao ha area de quarentena nesta fazenda.\n";
+            } else {
+                quarentena->listarPacientesNestaQuarentena();
+                std::cout << std::fixed << std::setprecision(2)
+                          << "Prejuizo estimado ate a alta de todos: R$ " << quarentena->estimativaPrejuizoIsolamento() << "\n";
+            }
+            pausarTela();
+        }
+        else if (opcao == 4){
+            std::string id;
+            std::cout << "ID do animal: ";
+            std::cin >> id;
+            limparBuffer();
+
+            if (fazendaAtual->liberarDaQuarentena(id)){
+                alterou = true;
+            }
+            pausarTela();
+        }
+        else {
+            std::cout << "Opcao invalida.\n";
+            pausarTela();
+        }
+    }
+}
+
 int main(int argc, char* argv[]) {
     if (argc == 4 && std::string(argv[1]) == "--headless") {
         try { return executarModoHeadless(argv[2], argv[3]); }
@@ -1592,6 +1702,7 @@ int main(int argc, char* argv[]) {
                 << "[7] Salvar Tudo Agora\n"
                 << "[8] Trocar de Fazenda\n"
                 << "[9] Avancar Tempo (Simulacao)\n"
+                << "[10] Quarentena\n"
                 << "[0] Salvar e Voltar ao Login (Logout)\n"
                 << "Opcao: ";
 
@@ -1644,6 +1755,9 @@ int main(int argc, char* argv[]) {
                             break;
                         case 9:
                             menuAvancarTempo(fazendaAtual, usuarioAtual, precisaSalvar);
+                            break;
+                        case 10:
+                            menuQuarentena(fazendaAtual, precisaSalvar);
                             break;
                         case 0:
                             salvarFazendaComFeedback(fazendaAtual);

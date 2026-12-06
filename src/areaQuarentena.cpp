@@ -7,6 +7,24 @@
 //custo fixo de isolamento por animal/dia em reais, pode ser alterado pelo setter
 static const double CUSTO_DIARIO_PADRAO = 25.0;
 
+static std::string codificarTextoFicha(const std::string& texto){
+    if(texto.empty()) return "_";
+    std::string r = texto;
+    for(size_t i=0; i<r.size(); i++){
+        if(r[i] == ' ') r[i] = '_';
+    }
+    return r;
+}
+
+static std::string decodificarTextoFicha(const std::string& texto){
+    if(texto == "_") return "";
+    std::string r = texto;
+    for(size_t i=0; i<r.size(); i++){
+        if(r[i] == '_') r[i] = ' ';
+    }
+    return r;
+}
+
 //quanto maior o nivel de bioseguranca, mais caro e manter o animal isolado
 static double fatorBioseguranca(int nivel){
     if(nivel == 2) return 1.25;
@@ -110,8 +128,16 @@ void AreaQuarentena::entradaEmQuarentena(Animal* a, Area* origem, std::string mo
         throw;
     }
 
+    //se a ficha falhar, desfaz tudo: o animal volta para a origem
+    try{
+        adicionarFicha(ficha);
+    } catch (...) {
+        extrairAnimal(ficha.idAnimal_);
+        origem->adicionarAnimal(extraido, true);
+        throw;
+    }
+
     extraido->setQuarentena(true);
-    adicionarFicha(ficha);
 
     std::cout << "Animal --" << ficha.idAnimal_ << "-- enviado para a quarentena " << getNomeArea()
               << " por " << dias << " dia(s). Motivo: " << motivo << std::endl;
@@ -125,7 +151,7 @@ void AreaQuarentena::avancarDia(){
         }
     }
 
-    //quando o Animal tiver historico sanitario, avancar o dia dele aqui tambem (carencia)
+     //a carencia NAO avanca aqui: o Farm ja chama Animal::avancarUmDia de todos os animais
 }
 
 bool AreaQuarentena::prontoAlta(std::string idAnimal) const{
@@ -163,6 +189,17 @@ Animal* AreaQuarentena::darAlta(std::string idAnimal){
     std::cout << "Animal --" << idAnimal << "-- recebeu alta e deve voltar para a area " << areaOrigem << std::endl;
 
     return animal;
+}
+
+void AreaQuarentena::removerAnimal(std::string idAnimal){
+
+    int indice = buscarFicha(idAnimal);
+
+    if(indice != -1){
+        removerFicha(indice);
+    }
+
+    Area::removerAnimal(idAnimal);
 }
 
 //custos
@@ -273,4 +310,63 @@ void AreaQuarentena::setCustoDiarioIsolamento(double custo){
 
     custoDiarioIsolamento_ = custo;
 
+}
+
+double AreaQuarentena::getCustoDiarioIsolamento() const{
+    return custoDiarioIsolamento_;
+}
+
+//persistencia das fichas
+
+bool AreaQuarentena::possuiFicha(std::string idAnimal) const{
+    return buscarFicha(idAnimal) != -1;
+}
+
+bool AreaQuarentena::restaurarFicha(std::string idAnimal, std::string motivo, std::string areaOrigem, int dias, double receitaPerdida){
+
+    if(idAnimal.empty()) return false;
+    if(buscarFicha(idAnimal) != -1) return false;
+
+    Animal* animal = buscarAnimal(idAnimal);
+    if(animal == nullptr) return false;
+
+    if(dias < 0) dias = 0;
+    if(receitaPerdida < 0.0) receitaPerdida = 0.0;
+
+    FichaIsolamento ficha;
+    ficha.idAnimal_ = idAnimal;
+    ficha.motivo_ = motivo;
+    ficha.areaOrigem_ = areaOrigem;
+    ficha.diasRestantes_ = dias;
+    ficha.receitaPerdidaDiaria_ = receitaPerdida;
+
+    adicionarFicha(ficha);
+    animal->setQuarentena(true);
+    return true;
+}
+
+//cada ficha: id motivo areaOrigem diasRestantes receitaPerdidaDiaria (precedida de um espaco)
+void AreaQuarentena::escreverFichas(std::ostream& out) const{
+
+    for(int i=0; i<qtdFichas_; i++){
+        out << " " << codificarTextoFicha(fichas_[i].idAnimal_)
+            << " " << codificarTextoFicha(fichas_[i].motivo_)
+            << " " << codificarTextoFicha(fichas_[i].areaOrigem_)
+            << " " << fichas_[i].diasRestantes_
+            << " " << fichas_[i].receitaPerdidaDiaria_;
+    }
+}
+
+bool AreaQuarentena::lerFicha(std::istream& in){
+
+    std::string idLido, motivoLido, origemLida;
+    int dias;
+    double receita;
+
+    if(!(in >> idLido >> motivoLido >> origemLida >> dias >> receita)){
+        return false;
+    }
+
+    restaurarFicha(decodificarTextoFicha(idLido), decodificarTextoFicha(motivoLido), decodificarTextoFicha(origemLida), dias, receita);
+    return true;
 }
