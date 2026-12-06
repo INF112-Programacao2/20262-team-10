@@ -242,6 +242,97 @@ void Farm::emitirRelatorioOperacional() {
     std::cout << "  Engorda: " << sacosDia.engorda << " sacos/dia (" << sacosDia.engorda * 30.0 << " sacos/mes)" << std::endl;
     std::cout << "  Avulsa:  " << sacosDia.avulsa << " sacos/dia (" << sacosDia.avulsa * 30.0 << " sacos/mes)" << std::endl;
     std::cout << "  Recria:  " << sacosDia.recria << " sacos/dia (" << sacosDia.recria * 30.0 << " sacos/mes)" << std::endl;
+
+    emitirAlertas();
+}
+
+void Farm::emitirAlertas() {
+    const int IDADE_DESMAME = 7;
+    const int IDADE_PROMOCAO = 12;
+
+    std::cout << std::fixed << std::setprecision(2);
+    std::cout << "\n--- ALERTAS ---" << std::endl;
+
+    int totalAlertas = 0;
+    int bezerrosDesmame = 0;
+    int bezerrosPromocao = 0;
+    int boisAbate = 0;
+    int animaisCarencia = 0;
+    int animaisQuarentena = 0;
+
+    if (saldoCaixa < 0.0) {
+        std::cout << "ALERTA: caixa negativo (R$ " << saldoCaixa << ")." << std::endl;
+        totalAlertas++;
+    }
+
+    const double lucroDiario = calcularLucroGeralDiario();
+    if (lucroDiario < 0.0) {
+        std::cout << "ALERTA: operacao diaria no prejuizo (R$ " << lucroDiario << "/dia)." << std::endl;
+        totalAlertas++;
+    }
+
+    for (int i = 0; i < qtdAreas; i++) {
+        if (area[i] == nullptr) continue;
+
+        if (area[i]->calcularLotacaoArea() > 100.0) {
+            std::cout << "ALERTA: area '" << area[i]->getNomeArea() << "' superlotada ("
+                      << area[i]->getQtdAnimais() << "/" << area[i]->getCapacidadeMaxima()
+                      << ", " << area[i]->calcularLotacaoArea() << "%)." << std::endl;
+            totalAlertas++;
+        }
+
+        Animal** rebanho = area[i]->getRebanho();
+        const int qtd = area[i]->getQtdAnimais();
+        for (int j = 0; j < qtd; j++) {
+            Animal* animal = rebanho[j];
+            if (animal == nullptr) continue;
+
+            if (animal->emCarencia()) animaisCarencia++;
+            if (animal->getQuarentena()) animaisQuarentena++;
+
+            if (Bezerro* bezerro = dynamic_cast<Bezerro*>(animal)) {
+                if (!bezerro->getDesmamado() && bezerro->getIdadeMeses() >= IDADE_DESMAME) {
+                    bezerrosDesmame++;
+                }
+                if (bezerro->getIdadeMeses() >= IDADE_PROMOCAO) {
+                    bezerrosPromocao++;
+                }
+            } else if (Boicorte* boi = dynamic_cast<Boicorte*>(animal)) {
+                if (boi->prontoAbate()) boisAbate++;
+            }
+        }
+    }
+
+    if (bezerrosDesmame > 0) {
+        std::cout << "ALERTA: " << bezerrosDesmame << " bezerro(s) pronto(s) para desmame (>= "
+                  << IDADE_DESMAME << " meses)." << std::endl;
+        totalAlertas++;
+    }
+    if (bezerrosPromocao > 0) {
+        std::cout << "ALERTA: " << bezerrosPromocao << " bezerro(s) pronto(s) para promocao (>= "
+                  << IDADE_PROMOCAO << " meses)." << std::endl;
+        totalAlertas++;
+    }
+    if (boisAbate > 0) {
+        std::cout << "ALERTA: " << boisAbate << " boi(s) de corte na meta de abate." << std::endl;
+        totalAlertas++;
+    }
+    if (animaisCarencia > 0) {
+        std::cout << "ALERTA: " << animaisCarencia << " animal(is) em carencia sanitaria." << std::endl;
+        totalAlertas++;
+    }
+    if (animaisQuarentena > 0) {
+        std::cout << "ALERTA: " << animaisQuarentena << " animal(is) em quarentena." << std::endl;
+        totalAlertas++;
+    }
+    if (getQuantidadeTotalAnimais() == 0) {
+        std::cout << "ALERTA: nenhum animal cadastrado na fazenda." << std::endl;
+        totalAlertas++;
+    }
+
+    if (totalAlertas == 0) {
+        std::cout << "Nenhum alerta critico identificado." << std::endl;
+    }
 }
 
 void Farm::emitirRelatorioBreakEvenEVendas() {
@@ -1850,7 +1941,7 @@ void Farm::selecionarArea(std::string n) {
     throw std::runtime_error("Area nao encontrada na fazenda!");
 }
 
-int Farm::promoverAnimalGlobal() {
+int Farm::promoverAnimalGlobal(bool confirmar) {
     if (area == nullptr || qtdAreas == 0) {
         throw std::runtime_error("Nenhuma area alocada na fazenda!");
     }
@@ -1858,7 +1949,7 @@ int Farm::promoverAnimalGlobal() {
     int totalPromovidos = 0;
     for (int i = 0; i < qtdAreas; i++) {
         if (area[i] != nullptr) {
-            totalPromovidos += area[i]->promoverAnimal();
+            totalPromovidos += area[i]->promoverAnimal(confirmar);
         }
     }
     return totalPromovidos;

@@ -50,7 +50,7 @@ class Area {
         void escreverNoArquivo(std::ofstream& out, std::string idDono, std::string nomeFazenda);
         virtual void removerAnimal(string idAnimal);
         Animal* extrairAnimal(string idAnimal);
-        int promoverAnimal();
+        int promoverAnimal(bool confirmar = true);
         Animal* buscarAnimal(string id);
         double getGastoIndividual(string id, double precoLeite, SacaRacao** relatorioRacoes);
         virtual double getGastoDaArea(double precoLeite, SacaRacao** relatorioRacoes);

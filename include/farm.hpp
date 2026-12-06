@@ -122,7 +122,7 @@ class Farm{
         AreaQuarentena* buscarAreaQuarentena() const;
         bool enviarParaQuarentena(std::string motivo, std::string idAnimal, int dias);
         bool liberarDaQuarentena(std::string idAnimal);
-        int promoverAnimalGlobal();
+        int promoverAnimalGlobal(bool confirmar = true);
         std::string registrarNascimento(const std::string& idFemea, const std::string& nomeArea, char sexo, double peso, std::string id = "");
         void adicionarAnimalNaArea(const std::string& nomeArea, Animal* a, bool silencioso = false);
         std::string gerarProximoId(const std::string& tipo);
@@ -132,6 +132,7 @@ class Farm{
         void listarTopAnimaisPorScore(int quantidade);
         void listarTopAnimaisPorValorVenda(int quantidade);
         void emitirRelatorioOperacional();
+        void emitirAlertas();
 
         // ancestrais compartilhados
         void carregarAncestrais();

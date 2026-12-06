@@ -290,6 +290,64 @@ Farm* menuMinhasFazendas(User* usuarioAtual) {
     }
 }
 
+static Animal* construirAnimalImportado(const std::string& tipo, const std::string& id,
+                                        std::istringstream& iss, int linhaAtual) {
+    Animal* novoAnimal = nullptr;
+
+    if (tipo == "vaca") {
+        double peso, litros;
+        int idade, lact;
+        if (!(iss >> peso >> idade >> lact >> litros)) {
+            throw std::runtime_error("Dados invalidos para vaca na linha " + std::to_string(linhaAtual));
+        }
+        Vaca* v = new Vaca(id, peso, idade, 0, 0);
+        if (lact != 0) {
+            v->setEmLactacao(true);
+            v->setProducaoLeiteDia(litros);
+        } else {
+            v->setEmLactacao(false);
+        }
+        novoAnimal = v;
+    }
+    else if (tipo == "touro") {
+        double peso, dose;
+        int idade;
+        if (!(iss >> peso >> idade >> dose)) {
+            throw std::runtime_error("Dados invalidos para touro na linha " + std::to_string(linhaAtual));
+        }
+        novoAnimal = new Touro(id, peso, idade, 0, 0, nullptr, dose);
+    }
+    else if (tipo == "boicorte") {
+        double peso, rendimento;
+        int idade, eng;
+        if (!(iss >> peso >> idade >> eng >> rendimento)) {
+            throw std::runtime_error("Dados invalidos para boicorte na linha " + std::to_string(linhaAtual));
+        }
+        Boicorte* b = new Boicorte(id, peso, idade, 0, 0);
+        b->setFaseEngorda(eng != 0);
+        b->setrendimentoCarcaca(rendimento);
+        novoAnimal = b;
+    }
+    else if (tipo == "bezerro") {
+        char sexo;
+        double peso;
+        int idade, desm;
+        if (!(iss >> sexo >> peso >> idade >> desm)) {
+            throw std::runtime_error("Dados invalidos para bezerro na linha " + std::to_string(linhaAtual));
+        }
+        char sexoFmt = static_cast<char>(std::toupper(static_cast<unsigned char>(sexo)));
+        bool desmamado = (desm != 0);
+        double consumoLeite = desmamado ? 0.0 : 4.0;
+        int idadeDesmame = desmamado ? (idade >= 7 ? idade : 7) : 0;
+        novoAnimal = new Bezerro(id, sexoFmt, peso, idade, 0, 0, nullptr, consumoLeite, 0.7, idadeDesmame, desmamado);
+    }
+    else {
+        throw std::runtime_error("Tipo de animal desconhecido na linha " + std::to_string(linhaAtual));
+    }
+
+    return novoAnimal;
+}
+
 void importarArquivoEmLote(Farm* fazendaAtual, const std::string& caminhoArquivo) {
     std::string caminhoTxt = caminhoArquivo;
     //se for csv converte para txt
@@ -365,56 +423,7 @@ void importarArquivoEmLote(Farm* fazendaAtual, const std::string& caminhoArquivo
             Animal* novoAnimal = nullptr;
 
             try {
-                if (tipo == "vaca") {
-                    double peso, litros;
-                    int idade, lact;
-                    if (!(iss >> peso >> idade >> lact >> litros)) {
-                        throw std::runtime_error("Dados invalidos para vaca na linha " + std::to_string(linhaAtual));
-                    }
-                    Vaca* v = new Vaca(id, peso, idade, 0, 0);
-                    if (lact != 0) {
-                        v->setEmLactacao(true);
-                        v->setProducaoLeiteDia(litros);
-                    } else {
-                        v->setEmLactacao(false);
-                    }
-                    novoAnimal = v;
-                }
-                else if (tipo == "touro") {
-                    double peso, dose;
-                    int idade;
-                    if (!(iss >> peso >> idade >> dose)) {
-                        throw std::runtime_error("Dados invalidos para touro na linha " + std::to_string(linhaAtual));
-                    }
-                    novoAnimal = new Touro(id, peso, idade, 0, 0, nullptr, dose);
-                }
-                else if (tipo == "boicorte") {
-                    double peso, rendimento;
-                    int idade, eng;
-                    if (!(iss >> peso >> idade >> eng >> rendimento)) {
-                        throw std::runtime_error("Dados invalidos para boicorte na linha " + std::to_string(linhaAtual));
-                    }
-                    Boicorte* b = new Boicorte(id, peso, idade, 0, 0);
-                    b->setFaseEngorda(eng != 0);
-                    b->setrendimentoCarcaca(rendimento);
-                    novoAnimal = b;
-                }
-                else if (tipo == "bezerro") {
-                    char sexo;
-                    double peso;
-                    int idade, desm;
-                    if (!(iss >> sexo >> peso >> idade >> desm)) {
-                        throw std::runtime_error("Dados invalidos para bezerro na linha " + std::to_string(linhaAtual));
-                    }
-                    char sexoFmt = static_cast<char>(std::toupper(static_cast<unsigned char>(sexo)));
-                    bool desmamado = (desm != 0);
-                    double consumoLeite = desmamado ? 0.0 : 4.0;
-                    int idadeDesmame = desmamado ? (idade >= 7 ? idade : 7) : 0;
-                    novoAnimal = new Bezerro(id, sexoFmt, peso, idade, 0, 0, nullptr, consumoLeite, 0.7, idadeDesmame, desmamado);
-                }
-                else {
-                    throw std::runtime_error("Tipo de animal desconhecido na linha " + std::to_string(linhaAtual));
-                }
+                novoAnimal = construirAnimalImportado(tipo, id, iss, linhaAtual);
 
                 std::string idPai, idMae;
                 if (iss >> idPai >> idMae) {
@@ -1455,6 +1464,35 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
                     std::string id, destino;
                     if (!(iss >> id >> destino)) throw std::runtime_error("TRANSFERIR exige: TRANSFERIR <id> <area_destino>");
                     fazenda->transferirAnimalEntreAreas(id, destino);
+                } else if (comando == "COMPRAR") {
+                    std::string area, tipo, idToken;
+                    double valorCompra = 0.0;
+                    if (!(iss >> area >> tipo >> idToken >> valorCompra)) {
+                        throw std::runtime_error("COMPRAR exige: COMPRAR <area> <tipo> <AUTO|id> <valor> <campos_do_tipo...>");
+                    }
+                    std::string id = (idToken == "AUTO") ? fazenda->gerarProximoId(tipo) : idToken;
+                    Animal* comprado = nullptr;
+                    try {
+                        comprado = construirAnimalImportado(tipo, id, iss, numeroLinha);
+                        fazenda->comprarAnimal(comprado, area, valorCompra);
+                        comprado = nullptr; // a fazenda passa a ser dona
+                        std::cout << "[OK] Compra registrada: " << id << " na area " << area
+                                  << " por R$ " << std::fixed << std::setprecision(2) << valorCompra << "\n";
+                    } catch (...) {
+                        delete comprado;
+                        throw;
+                    }
+                } else if (comando == "PROMOVER") {
+                    fazenda->recalcularScoresGeneticos();
+                    int promovidos = fazenda->promoverAnimalGlobal(false);
+                    fazenda->recalcularValoresVenda();
+                    std::cout << "[OK] Promocao concluida. Animais promovidos: " << promovidos << "\n";
+                } else if (comando == "CERTIFICADO") {
+                    std::string id;
+                    if (!(iss >> id)) throw std::runtime_error("CERTIFICADO exige: CERTIFICADO <id>");
+                    Animal* animal = fazenda->buscarAnimalGlobal(id);
+                    std::string caminho = GerenciadorCertificado::emitirCertificado(*fazenda, animal);
+                    std::cout << "[OK] Certificado gerado: " << caminho << "\n";
                 } else if (comando == "VENDER") {
                     std::string id; double preco = 0.0;
                     if (!(iss >> id)) throw std::runtime_error("VENDER exige: VENDER <id> [preco]");

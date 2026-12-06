@@ -274,6 +274,8 @@ Comandos suportados:
 
     TRANSFERIR <id_animal> <area_destino>
 
+    COMPRAR <area> <tipo> <AUTO|id> <valor_compra> <campos_do_tipo...> — cria o animal e debita o valor do caixa.
+
     VENDER <id_animal> [preco_negociado]
 
     MORTE <id_animal>
@@ -282,11 +284,13 @@ Comandos suportados:
 
     NASCIMENTO <id_vaca> <area> <M|F> <peso>
 
-    PROMOVER
+    PROMOVER — recalcula scores e promove bezerros aptos sem pedir confirmacao interativa.
+
+    CERTIFICADO <id_animal> — gera o certificado zootecnico em ./certificados/.
 
     SIMULAR <dias> — executa o Motor do Tempo sem consulta interativa de cotacao.
 
-    RELATORIOS — emite relatorio operacional, break-even e rankings Top 10.
+    RELATORIOS — emite relatorio operacional (com secao de alertas), break-even e rankings Top 10.
 
     FIM — encerra o roteiro (os relatorios sao emitidos automaticamente se RELATORIOS nao tiver sido chamado).
 

@@ -221,7 +221,7 @@ void Area::removerAnimal(string idAnimal) {
     std::cout << "Animal removido e deletado com sucesso!" << std::endl;
 }
 
-int Area::promoverAnimal() {
+int Area::promoverAnimal(bool confirmar) {
     if (rebanho == nullptr) throw std::runtime_error("Rebanho da area nao foi alocado!");
 
     int promovidos = 0;
@@ -239,10 +239,12 @@ int Area::promoverAnimal() {
 
             std::cout << "Score genetico: " << rebanho[i]->getScoreGenetico()
                       << " | destino sugerido: " << destino << "\n";
-            std::cout << "Gostaria de realizar a promocao [Y/N]? ";
-            string resposta;
-            std::cin >> resposta;
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            string resposta = "Y";
+            if (confirmar) {
+                std::cout << "Gostaria de realizar a promocao [Y/N]? ";
+                std::cin >> resposta;
+                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            }
 
             if (resposta == "Y" || resposta == "y") {
                 if (rebanho[i]->getSexo() == 'M') {
