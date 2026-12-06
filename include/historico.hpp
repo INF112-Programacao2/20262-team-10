@@ -20,6 +20,8 @@ class HistoricoSanitario{
     public: 
 
         HistoricoSanitario();
+        HistoricoSanitario(const HistoricoSanitario&) = delete;
+        HistoricoSanitario& operator=(const HistoricoSanitario&) = delete;
 
         ~HistoricoSanitario();
 

@@ -33,6 +33,8 @@ class AreaQuarentena : public Area {
     public:
         //----
         AreaQuarentena(std::string nome, double hectares, int nivelBioseguranca, std::string crmvResponsavel);
+        AreaQuarentena(const AreaQuarentena&) = delete;
+        AreaQuarentena& operator=(const AreaQuarentena&) = delete;
         ~AreaQuarentena();
         //----
 

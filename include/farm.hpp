@@ -76,6 +76,8 @@ class Farm {
 
     public:
         Farm(std::string nome, std::string localizacao, User* proprietario);
+        Farm(const Farm&) = delete;
+        Farm& operator=(const Farm&) = delete;
         ~Farm();
 
         // motor do tempo: avanca N dias na fazenda (caixa, consumo de racao, peso, idade, desgaste do pasto, carencia)
@@ -117,7 +119,6 @@ class Farm {
         void adicionarAnimalNaArea(const std::string& nomeArea, Animal* a, bool silencioso = false);
         std::string gerarProximoId(const std::string& tipo);
         void realizarCobertura(const std::string& idMacho, const std::string& idFemea);
-        void registrarNascimento(const std::string& idFemea, const std::string& nomeArea, std::string id, char sexo, double peso);
         void recalcularScoresGeneticos();
         void recalcularValoresVenda();
         void listarTopAnimaisPorScore(int quantidade);

@@ -40,6 +40,9 @@ protected:
 public:
     Animal(std::string id, char s, double p);
 
+    Animal(const Animal&) = delete;
+    Animal& operator=(const Animal&) = delete;
+
     // Inicializador sobrecarga ex: animal comprado
     Animal(std::string id, char s, double p, int iM, int qtdF,
            int qtdV, std::string* filhosIniciais = nullptr);

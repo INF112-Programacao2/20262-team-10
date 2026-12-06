@@ -32,6 +32,8 @@ class Area {
 
     public:
         Area(string nome, string estadoPasto, double area);
+        Area(const Area&) = delete;
+        Area& operator=(const Area&) = delete;
         virtual ~Area();
         // Dentro de public na class Area:
 

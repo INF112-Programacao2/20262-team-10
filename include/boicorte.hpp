@@ -12,7 +12,6 @@ public:
     //construtor para animal adquirido
     Boicorte(std::string id, double p, int iM, int qtdF, int qtdV);
     //construtor para bezerro promovido
-    Boicorte(Animal *bezerropromovido);
     ~Boicorte();
     //gets
     double getrendimentoCarcaca()const;
@@ -34,8 +33,6 @@ public:
     //metodos exclusivos
     bool prontoAbate() const;
     void avancarUmDia(bool completouMes) override;
-    double calcularValorVendaMercado();
-    double calcularArrobaLiquidas();
     bool obterRazaoProducao(double& razao) const override;
     void salvarEmArquivo() override;
     void escreverLinhaArquivo(std::ofstream& out) const override;
