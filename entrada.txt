@@ -1,0 +1,8 @@
+USUARIO operador senha123 Fazendairo administrador
+FAZENDA FazendaTeste Vicosa
+AREA Pasto1 bom 10
+ANIMAL Pasto1 boicorte AUTO 420 24 1 0.55
+SIMULAR 30
+RELATORIOS
+FIM
+
