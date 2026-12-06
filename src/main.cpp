@@ -1468,9 +1468,32 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
                     if (!(iss >> mae >> area >> sexo >> peso)) throw std::runtime_error("NASCIMENTO exige: NASCIMENTO <id_mae> <area> <M|F> <peso>");
                     std::cout << "Nascimento registrado: " << fazenda->registrarNascimento(mae, area, static_cast<char>(std::toupper(static_cast<unsigned char>(sexo))), peso) << "\n";
                 } else if (comando == "SIMULAR") {
-                    int dias; if (!(iss >> dias)) throw std::runtime_error("SIMULAR exige: SIMULAR <dias>");
-                    CenarioDolar cenario; cenario.referencia = usuario->getCotacaoDolar(); cenario.atual = cenario.referencia;
+                    int dias;
+                    if (!(iss >> dias)) {
+                        throw std::runtime_error("SIMULAR exige: SIMULAR <dias>");
+                    }
+
+                    CenarioDolar cenario;
+                    cenario.referencia = usuario->getCotacaoDolar();
+
+                    std::cout << "\nAtualizando cotacao do dolar na API...\n";
+
+                    try {
+                        usuario->atualizarCotacaoDolar();
+                    } catch (const std::exception& e) {
+                        std::cout << "Nao foi possivel atualizar o dolar ("
+                                  << e.what()
+                                  << "). Mantendo o ultimo valor conhecido.\n";
+                    }
+
+                    cenario.atual = usuario->getCotacaoDolar();
+
+                    if (cenario.referencia <= 0.0 && cenario.atual > 0.0) {
+                        cenario.referencia = cenario.atual;
+                    }
+
                     fazenda->avancarDiaSimulacao(dias, cenario);
+                    usuario->salvarEmArquivo();
                 } else if (comando == "RELATORIOS" || comando == "RELATORIO") {
                     fazenda->emitirRelatorioOperacional();
                     fazenda->emitirRelatorioBreakEvenEVendas();

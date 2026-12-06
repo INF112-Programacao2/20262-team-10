@@ -3,21 +3,26 @@ Arquivo de entrada: entrada.txt
 
 [OK] Usuario autenticado: Fazendairo
 [OK] Fazenda carregada: FazendaTeste
-Importando arquivo '/tmp/farmmanager_headless_1796576739461964587_3.txt', aguarde...
+Importando arquivo '/tmp/farmmanager_headless_1796578785789017135_3.txt', aguarde...
 Recalculando scores geneticos... Concluido!
 Importacao concluida! Areas criadas: 0 | Animais importados: 0
-Importando arquivo '/tmp/farmmanager_headless_1796576739462707405_4.txt', aguarde...
+Importando arquivo '/tmp/farmmanager_headless_1796578785789478455_4.txt', aguarde...
 Recalculando scores geneticos... Concluido!
 Importacao concluida! Areas criadas: 0 | Animais importados: 1
 
+Atualizando cotacao do dolar na API...
+
+Cotacao do dolar atualizada:
+  Dolar atual: R$ 5.7034
+
 =================== AVANCO DE TEMPO CONCLUIDO ===================
-Periodo simulado: dia 60 -> dia 90 (30 dias)
+Periodo simulado: dia 120 -> dia 150 (30 dias)
 
 --- FINANCEIRO ---
 Receita do periodo:   R$ 592.21
 Gasto do periodo:     R$ 1202.02
 Resultado liquido:    R$ -609.81
-Caixa: R$ -1219.62 -> R$ -1829.44
+Caixa: R$ -2439.25 -> R$ -3049.06
 Resultado diario no ultimo dia: R$ -22.17/dia
 ALERTA: caixa negativo e operacao diaria sem lucro. Revise o rebanho e a lotacao.
 
@@ -28,7 +33,11 @@ Sacas de Racao Recria:  0.00
 Custo total de racao:   R$ 1202.02
 
 --- DOLAR ---
-Cotacao do dolar indisponivel: custos simulados SEM ajuste cambial.
+Cotacao de referencia (cadastro): R$ 5.7034
+Cotacao atualizada (API):         R$ 5.7034 (+0.00%)
+Preco da racao reajustado em 0.00% (participacao do dolar: 100.00%)
+Efeito do dolar na racao no periodo: R$ 0.00 (custo sem reajuste: R$ 1202.02)
+Caixa final em US$: -534.60 | Resultado do periodo em US$: -106.92
 
 --- REBANHO ---
 Animais: 1 -> 1
@@ -40,22 +49,22 @@ Nenhum pasto mudou de estado.
 
 --- LINHA DO TEMPO ---
 Dia          Caixa (R$)    Resultado (R$)  Peso medio   Animais    Lotados  Degradados
-62             -1256.71            -37.09      422.80         1          0           0
-65             -1313.30            -93.67      427.00         1          0           0
-67             -1351.66           -132.03      429.80         1          0           0
-70             -1410.15           -190.53      434.00         1          0           0
-72             -1449.79           -230.17      436.80         1          0           0
-75             -1510.20           -290.57      441.00         1          0           0
-77             -1551.11           -331.48      443.80         1          0           0
-80             -1613.43           -393.80      448.00         1          0           0
-82             -1655.61           -435.98      450.80         1          0           0
-85             -1719.84           -500.21      455.00         1          0           0
-87             -1763.30           -543.67      457.80         1          0           0
-90             -1829.44           -609.81      462.00         1          0           0
+122            -2476.33            -37.09      422.80         1          0           0
+125            -2532.92            -93.67      427.00         1          0           0
+127            -2571.28           -132.03      429.80         1          0           0
+130            -2629.78           -190.53      434.00         1          0           0
+132            -2669.41           -230.17      436.80         1          0           0
+135            -2729.82           -290.57      441.00         1          0           0
+137            -2770.73           -331.48      443.80         1          0           0
+140            -2833.05           -393.80      448.00         1          0           0
+142            -2875.23           -435.98      450.80         1          0           0
+145            -2939.46           -500.21      455.00         1          0           0
+147            -2982.92           -543.67      457.80         1          0           0
+150            -3049.06           -609.81      462.00         1          0           0
 ================================================================
 
 --- Relatorio da Fazenda: FazendaTeste (Vicosa) ---
-Dia atual: 90
+Dia atual: 150
 Total de animais: 1 (Vacas: 0 | Touros: 0 | Bois de corte: 1 | Bezerros: 0)
 
 Financeiro diario:
@@ -76,7 +85,7 @@ Financeiro diario (ritmo atual):
   Lucro/prejuizo diario liquido: R$ -22.30
 
 Caixa e acumulados:
-  Saldo em caixa: R$ -1829.44
+  Saldo em caixa: R$ -3049.06
   Total recebido em vendas: R$ 0.00
   Prejuizo acumulado em mortes: R$ 0.00
   Total de baixas: 0
@@ -88,9 +97,9 @@ Baixas registradas:
   Nenhuma baixa registrada.
 
 === TOP 1 ANIMAIS POR SCORE GENETICO (Total no rebanho: 1) ===
-#1 | ID: BC5004 | Tipo: boicorte | Area: Pasto1 | Peso: 462.00 kg | Idade: 25m | Filhos: 0 | Score: 34.64 (base: 42.64) | Valor venda: R$ 6524.80
+#1 | ID: BC5006 | Tipo: boicorte | Area: Pasto1 | Peso: 462.00 kg | Idade: 25m | Filhos: 0 | Score: 34.64 (base: 42.64) | Valor venda: R$ 6524.80
 
 === TOP 1 ANIMAIS POR VALOR DE VENDA SUGERIDO (Total no rebanho: 1) ===
-#1 | ID: BC5004 | Tipo: boicorte | Area: Pasto1 | Peso: 462.00 kg | Idade: 25m | Filhos: 0 | Valor venda: R$ 6524.80 | Score: 34.64
+#1 | ID: BC5006 | Tipo: boicorte | Area: Pasto1 | Peso: 462.00 kg | Idade: 25m | Filhos: 0 | Valor venda: R$ 6524.80 | Score: 34.64
 
-[SUCESSO] Execucao headless concluida. Dia atual: 90
+[SUCESSO] Execucao headless concluida. Dia atual: 150
