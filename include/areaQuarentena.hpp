@@ -52,7 +52,7 @@ class AreaQuarentena : public Area {
 
         Animal* darAlta(std::string idAnimal);
         
-
+        void removerAnimal(std::string idAnimal) override;
         double estimativaPrejuizoIsolamento();
         double calculaPrecoHospitalarDiarioTotal();
         double calculaPrecoHospitalarDiarioAnimal(std::string id);
@@ -72,6 +72,12 @@ class AreaQuarentena : public Area {
         //setters
 
         void setCustoDiarioIsolamento(double custo);
+        double getCustoDiarioIsolamento() const;
+
+        bool possuiFicha(std::string idAnimal) const;
+        bool restaurarFicha(std::string idAnimal, std::string motivo, std::string areaOrigem, int dias, double receitaPerdida);
+        void escreverFichas(std::ostream& out) const;
+        bool lerFicha(std::istream& in);
         
 };
 

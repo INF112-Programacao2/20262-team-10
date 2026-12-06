@@ -4,6 +4,7 @@
 #include "boicorte.hpp"
 #include "vaca.hpp"
 #include "bezerro.hpp"
+#include "areaQuarentena.hpp"
 #include <algorithm>
 #include <fstream>
 #include <ostream>
@@ -311,6 +312,31 @@ static std::string formatarTextoFarmCarregar(std::string texto) {
     return texto;
 }
 
+static bool lerConfigQuarentena(const std::string& idDono, const std::string& nomeFazenda, const std::string& nomeArea,
+                                int& nivel, std::string& crmv, double& custo) {
+    std::ifstream arq("./data/quarentena.txt");
+    if (!arq.is_open()) return false;
+
+    std::string linha;
+    while (std::getline(arq, linha)) {
+        std::istringstream iss(linha);
+        std::string donoLido, fazendaLida, areaLida, crmvLido;
+        int nivelLido;
+        double custoLido;
+        if (!(iss >> donoLido >> fazendaLida >> areaLida >> nivelLido >> crmvLido >> custoLido)) continue;
+
+        if (formatarTextoFarmCarregar(donoLido) == idDono &&
+            formatarTextoFarmCarregar(fazendaLida) == nomeFazenda &&
+            formatarTextoFarmCarregar(areaLida) == nomeArea) {
+            nivel = nivelLido;
+            crmv = formatarTextoFarmCarregar(crmvLido);
+            custo = custoLido;
+            return true;
+        }
+    }
+    return false;
+}
+
 void Farm::carregarAncestrais() {
     delete[] ancestrais;
     ancestrais = nullptr;
@@ -393,6 +419,17 @@ static double arrobaDeReferencia(const Animal* a, User* u) {
         return u->getCotacaoArrobaVaca();
     }
     return u->getCotacaoArrobaBoi();
+}
+
+// preco usado para calcular a receita diaria do animal (leite para vaca, arroba para os de corte)
+static double precoReferenciaReceita(const Animal* a, User* u) {
+    const std::string tipo = a->getTipo();
+    if (tipo == "vaca") return u->getPrecoLeite();
+    if (tipo == "boicorte") return u->getCotacaoArrobaBoi();
+    if (tipo == "bezerro") {
+        return (a->getSexo() == 'F') ? u->getCotacaoArrobaVaca() : u->getCotacaoArrobaBoi();
+    }
+    return 0.0;
 }
 
 void Farm::adicionarBaixaNaLista(RegistroBaixa* baixa) {
@@ -637,6 +674,54 @@ void Farm::registrarMorte(std::string id) {
     prejuizoAcumuladoMortes += custoInvestido;
     adicionarBaixaNaLista(new RegistroBaixa(id, tipo, MORTE, 0.0, custoInvestido, diaAtualSimulacao));
     qtdBaixas++;
+}
+
+AreaQuarentena* Farm::buscarAreaQuarentena() const {
+    for (int i = 0; i < qtdAreas; i++) {
+        AreaQuarentena* q = dynamic_cast<AreaQuarentena*>(area[i]);
+        if (q != nullptr) return q;
+    }
+    return nullptr;
+}
+
+bool Farm::enviarParaQuarentena(std::string motivo, std::string idAnimal, int dias) {
+    Animal* animal = buscarAnimalGlobal(idAnimal);
+    Area* origem = buscarAreaDoAnimal(idAnimal);
+
+    if (dynamic_cast<AreaQuarentena*>(origem) != nullptr) {
+        throw std::runtime_error("O animal ja esta em quarentena!");
+    }
+
+    AreaQuarentena* quarentena = buscarAreaQuarentena();
+    if (quarentena == nullptr) {
+        throw std::runtime_error("Crie uma area de quarentena antes!");
+    }
+
+    // a receita precisa ser calculada ANTES: depois de setQuarentena(true) ela ja vem zerada
+    double receitaPerdida = animal->calcularReceitaDiaria(precoReferenciaReceita(animal, proprietario));
+
+    quarentena->entradaEmQuarentena(animal, origem, motivo, dias, receitaPerdida);
+    return true;
+}
+
+bool Farm::liberarDaQuarentena(std::string idAnimal) {
+    AreaQuarentena* quarentena = dynamic_cast<AreaQuarentena*>(buscarAreaDoAnimal(idAnimal));
+    if (quarentena == nullptr) {
+        throw std::runtime_error("Esse animal nao esta em quarentena!");
+    }
+    if (!quarentena->prontoAlta(idAnimal)) {
+        throw std::runtime_error("Ainda faltam " + std::to_string(quarentena->getDiasRestantes(idAnimal)) + " dia(s) de quarentena.");
+    }
+
+    // confere a area de origem ANTES do darAlta: se ela nao existir mais, nada muda e o animal nao se perde
+    Area* destino = buscarArea(quarentena->getAreaOrigem(idAnimal));
+    if (destino == nullptr) {
+        throw std::runtime_error("A area de origem nao existe mais. Crie a area de novo e tente a alta outra vez.");
+    }
+
+    Animal* animal = quarentena->darAlta(idAnimal);
+    destino->adicionarAnimal(animal, true);
+    return true;
 }
 
 void Farm::registrarOuAtualizarAncestral(const SnapshotAncestral& snap) {
@@ -1466,6 +1551,7 @@ void Farm::salvarFazenda() {
     std::rename("./data/areas_temp.txt", "./data/areas.txt");
 
     salvarDesgastePasto();
+    salvarQuarentena();
 
     //Salva todos os animais em 1 unica passada por especie
     int totalAnimais = getQuantidadeTotalAnimais();
@@ -1614,11 +1700,27 @@ Farm* Farm::carregarFazenda(User* proprietario, std::string nomeFazenda) {
                 std::string fazendaFmt = formatarTextoFarmCarregar(fazendaArea);
 
                 if (donoFmt == idDono && fazendaFmt == fazendaCarregada->nome) {
-                    Area* novaArea = new Area(
-                        formatarTextoFarmCarregar(nomeAreaLida),
-                        formatarTextoFarmCarregar(estadoLido),
-                        hectaresLidos
-                    );
+                   const std::string nomeAreaFmt = formatarTextoFarmCarregar(nomeAreaLida);
+                    const std::string estadoFmt = formatarTextoFarmCarregar(estadoLido);
+                    Area* novaArea = nullptr;
+
+                    // se a area esta no arquivo da quarentena, ela volta como AreaQuarentena
+                    int nivelQ = 1;
+                    std::string crmvQ;
+                    double custoQ = 0.0;
+                    if (lerConfigQuarentena(idDono, fazendaCarregada->nome, nomeAreaFmt, nivelQ, crmvQ, custoQ)) {
+                        AreaQuarentena* q = new AreaQuarentena(nomeAreaFmt, hectaresLidos, nivelQ, crmvQ);
+                        try {
+                            q->setCustoDiarioIsolamento(custoQ);
+                            q->setEstadoPasto(estadoFmt);
+                        } catch (...) {
+                            delete q;
+                            throw;
+                        }
+                        novaArea = q;
+                    } else {
+                        novaArea = new Area(nomeAreaFmt, estadoFmt, hectaresLidos);
+                    }
                     fazendaCarregada->adicionarArea(novaArea, true);
 
                     for (int i = 0; i < qtdAnimaisLida; i++) {
@@ -1661,6 +1763,9 @@ Farm* Farm::carregarFazenda(User* proprietario, std::string nomeFazenda) {
 
         delete[] indice;
         indice = nullptr;
+
+        fazendaCarregada->carregarFichasQuarentena();
+        fazendaCarregada->reconciliarQuarentena();
 
         if (!areaSelecionadaSalva.empty()) {
             fazendaCarregada->areaAtual = areaSelecionadaSalva;
@@ -1813,6 +1918,10 @@ bool Farm::transferirAnimalEntreAreas(std::string idAnimal, std::string nomeArea
     if (indexOrigem == indexDestino) {
         return true;
     }
+
+    if (dynamic_cast<AreaQuarentena*>(area[indexOrigem]) != nullptr or dynamic_cast<AreaQuarentena*>(area[indexDestino]) != nullptr){
+            throw std::runtime_error("Use o menu de quarentena para enviar ou liberar animais da quarentena!");
+    }
     if (area[indexDestino]->buscarAnimal(idAnimal) != nullptr) {
         throw std::runtime_error("Ja existe um animal com este ID na area de destino.");
     }
@@ -1872,7 +1981,7 @@ void Farm::realizarCobertura(const std::string& idMacho, const std::string& idFe
     registrarAncestralDeAnimal(touro, "ativo");
 }
 
-std::string Farm::registrarNascimento(const std::string& idFemea, const std::string& nomeArea, char sexo, double peso, std::string id) {
+std::string Farm::registrarNascimento(const std::string& idFemea, const std::string& nomeArea, char sexo, double peso, std::string id){
     if (sexo != 'M' && sexo != 'F') throw std::invalid_argument("Sexo invalido!");
     if (peso <= 0) throw std::invalid_argument("Peso invalido!");
 
@@ -1888,6 +1997,10 @@ std::string Farm::registrarNascimento(const std::string& idFemea, const std::str
     Area* destino = buscarArea(nomeArea);
     if (destino == nullptr) {
         throw std::invalid_argument("Area de destino nao encontrada!");
+    }
+
+    if (dynamic_cast<AreaQuarentena*>(destino) != nullptr) {
+        throw std::runtime_error("Animais so entram na quarentena pelo menu de quarentena!");
     }
 
     if (id.empty()) {
@@ -2023,6 +2136,10 @@ void Farm::adicionarAnimalNaArea(const std::string& nomeArea, Animal* a, bool si
         throw std::invalid_argument("Area de destino nao encontrada!");
     }
 
+    if (dynamic_cast<AreaQuarentena*>(destino) != nullptr) {
+        throw std::runtime_error("Animais so entram na quarentena pelo menu de quarentena!");
+    }
+
     destino->adicionarAnimal(a, silencioso);
 }
 
@@ -2112,6 +2229,123 @@ bool Farm::existeFazendaDoUsuario(User* proprietario, const std::string& nomeFaz
 // =====================================================================================
 // DESGASTE DO PASTO: (uma linha: dono fazenda area pontos)
 // =====================================================================================
+
+
+void Farm::salvarQuarentena() const {
+    if (proprietario == nullptr) return;
+    const std::string idDono = proprietario->getId();
+    const std::string caminho = "./data/quarentena.txt";
+    const std::string caminhoTemp = "./data/quarentena_temp.txt";
+
+    std::filesystem::create_directories("./data");
+    std::ifstream leitura(caminho);
+    std::ofstream temp(caminhoTemp);
+    if (!temp.is_open()) {
+        throw std::runtime_error("Falha ao criar arquivo temporario da quarentena.");
+    }
+
+    try {
+        temp << std::setprecision(10);
+        // preserva as linhas das outras fazendas
+        if (leitura.is_open()) {
+            std::string linha;
+            while (std::getline(leitura, linha)) {
+                std::istringstream iss(linha);
+                std::string donoLido, fazendaLida;
+                if (!(iss >> donoLido >> fazendaLida)) continue;
+                bool ehDestaFazenda = formatarTextoFarmCarregar(donoLido) == idDono &&
+                                      formatarTextoFarmCarregar(fazendaLida) == nome;
+                if (!ehDestaFazenda) temp << linha << "\n";
+            }
+            leitura.close();
+        }
+
+        for (int i = 0; i < qtdAreas; i++) {
+            AreaQuarentena* q = dynamic_cast<AreaQuarentena*>(area[i]);
+            if (q == nullptr) continue;
+            temp << formatarTextoFarmSalvar(idDono) << " "
+                 << formatarTextoFarmSalvar(nome) << " "
+                 << formatarTextoFarmSalvar(q->getNomeArea()) << " "
+                 << q->getNivelBioseguranca() << " "
+                 << formatarTextoFarmSalvar(q->getCrmvResponsavel()) << " "
+                 << q->getCustoDiarioIsolamento() << " "
+                 << q->getQtdPacientes();
+            q->escreverFichas(temp);
+            temp << "\n";
+        }
+    } catch (...) {
+        if (leitura.is_open()) leitura.close();
+        temp.close();
+        std::remove(caminhoTemp.c_str());
+        throw;
+    }
+
+    temp.close();
+    std::remove(caminho.c_str());
+    std::rename(caminhoTemp.c_str(), caminho.c_str());
+}
+
+// roda DEPOIS de carregar os animais: a ficha so e restaurada se o animal ja estiver na area
+void Farm::carregarFichasQuarentena() {
+    if (proprietario == nullptr) return;
+    const std::string idDono = proprietario->getId();
+
+    std::ifstream arq("./data/quarentena.txt");
+    if (!arq.is_open()) return;
+
+    std::string linha;
+    while (std::getline(arq, linha)) {
+        std::istringstream iss(linha);
+        std::string donoLido, fazendaLida, areaLida, crmvLido;
+        int nivelLido, qtdFichas;
+        double custoLido;
+        if (!(iss >> donoLido >> fazendaLida >> areaLida >> nivelLido >> crmvLido >> custoLido >> qtdFichas)) continue;
+
+        if (formatarTextoFarmCarregar(donoLido) != idDono || formatarTextoFarmCarregar(fazendaLida) != nome) continue;
+
+        AreaQuarentena* q = dynamic_cast<AreaQuarentena*>(buscarArea(formatarTextoFarmCarregar(areaLida)));
+        if (q == nullptr) continue;
+
+        for (int i = 0; i < qtdFichas; i++) {
+            if (!q->lerFicha(iss)) break;
+        }
+    }
+}
+
+// garante que "animal em quarentena" e "ficha na area de quarentena" sempre andem juntos,
+// inclusive em arquivos salvos antes de a quarentena ser persistida
+void Farm::reconciliarQuarentena() {
+    std::string areaPadrao = "";
+    for (int i = 0; i < qtdAreas; i++) {
+        if (area[i] != nullptr && dynamic_cast<AreaQuarentena*>(area[i]) == nullptr) {
+            areaPadrao = area[i]->getNomeArea();
+            break;
+        }
+    }
+
+    for (int i = 0; i < qtdAreas; i++) {
+        if (area[i] == nullptr) continue;
+        AreaQuarentena* q = dynamic_cast<AreaQuarentena*>(area[i]);
+        Animal** rebanho = area[i]->getRebanho();
+        const int qtd = area[i]->getQtdAnimais();
+
+        for (int j = 0; j < qtd; j++) {
+            Animal* a = rebanho[j];
+            if (a == nullptr) continue;
+
+            if (q == nullptr) {
+                if (a->getQuarentena()) {
+                    a->setQuarentena(false);
+                    std::cout << "Aviso: animal '" << a->getId() << "' estava marcado em quarentena fora da area de quarentena; marca removida.\n";
+                }
+            } else if (!q->possuiFicha(a->getId())) {
+                // sem ficha nao ha origem nem prazo: cria uma ficha ja liberada para o animal poder receber alta
+                q->restaurarFicha(a->getId(), "ficha recuperada", areaPadrao, 0, 0.0);
+                std::cout << "Aviso: animal '" << a->getId() << "' estava na quarentena sem ficha; ficha recuperada (pronto para alta).\n";
+            }
+        }
+    }
+}
 
 void Farm::salvarDesgastePasto() const {
     if (proprietario == nullptr) return;
@@ -2499,6 +2733,14 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
                 if (rebanho[j] != nullptr) {
                     rebanho[j]->avancarUmDia(completouMes);
                 }
+            }
+        }
+
+        //quarentena: so as fichas andam (a carencia ja avancou acima, em Animal::avancarUmDia)
+         for (int i = 0; i < qtdAreas; i++) {
+            AreaQuarentena* quarentena = dynamic_cast<AreaQuarentena*>(area[i]);
+            if (quarentena != nullptr) {
+                quarentena->avancarDia();
             }
         }
 
