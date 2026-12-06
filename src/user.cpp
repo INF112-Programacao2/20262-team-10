@@ -1,18 +1,16 @@
 #include "user.hpp"
 
-#include <curl/curl.h>
 #include <fstream>
+#include <filesystem>
 #include <cstdlib>
-#include <nlohmann/json.hpp>
 #include <iostream>
 #include <cstdio>
 #include <limits>
 
-// https://github.com/nlohmann/json
-//precisa instalar para importar a bbt -> vamos pegar cotacao 
-//do dolar daqui
-//eu estou usando um metodo mais rustico para pegar a cotacao delegado ao proprio sistema
-//talvez precisemos alterar para funcionar em outros sistemas
+// A cotação do dólar é obtida por meio do comando curl,
+// utilizando o próprio sistema operacional.
+// Talvez seja necessário adaptar essa implementação
+// para garantir que funcione em outros sistemas.
 
 std::string User::gerarProximoId() {
     std::ifstream arquivo("./data/usuarios.txt");

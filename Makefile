@@ -21,7 +21,10 @@ $(TARGET): $(OBJS)
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
+run: $(TARGET)
+	./$(TARGET)
+
 clean:
 	rm -rf $(BUILD_DIR)/* $(BIN_DIR)/*
 
-.PHONY: all clean directories
+.PHONY: all run clean directories
