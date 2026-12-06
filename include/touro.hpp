@@ -34,7 +34,6 @@ public:
     bool podeSerPromovido() const override;
     void imprimirFichaParcial()const override;
     //metodos exclusivos
-    double calcularConsumoSacaDia();
     double calcularValorVendaMercado(double precoArroba);
     bool cobrirFemea(Vaca* femea);
     void salvarEmArquivo() override;

@@ -35,7 +35,6 @@ public:
     bool podeSerPromovido() const override;
     void imprimirFichaParcial()const override;
     //metodos exclusivos
-    double calcularValorVendaMercado();
     bool realizarDesmame();
     void registrarPesagem(double novoPeso, int novaIdadeMeses) override;
     void avancarUmDia(bool completouMes) override;
