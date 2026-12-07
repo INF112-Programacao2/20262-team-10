@@ -138,6 +138,7 @@ double Bezerro::calcularGastoDiario(double precoLeite, SacaRacao** relatorioRaca
 
 double Bezerro::calcularReceitaDiaria(double valorMercado) {
     if (EmQuarentena) return 0.0;
+    if (peso >= PESO_MAXIMO_BEZERRO) return 0.0; // no teto nao ganha peso, entao nao valoriza
     double agio = 0.05; // calculo com base na idade do animal ganho de peso diario
     if(idadeMeses<=8) (sexo=='M') ? agio=0.22 : agio=0.15;
     else if(idadeMeses<=14) (sexo=='M') ? agio=0.12 : agio=0.08;

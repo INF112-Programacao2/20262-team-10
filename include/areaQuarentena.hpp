@@ -67,6 +67,7 @@ class AreaQuarentena : public Area {
         int getQtdPacientes() const;
         int getDiasRestantes(std::string idAnimal) const;
         double getGastoDaArea(double precoLeite, SacaRacao** relatorioRacoes) override;
+        double getCustoExtraDiario() override; // custo hospitalar de isolamento
 
         //setters
         void setCustoDiarioIsolamento(double custo);

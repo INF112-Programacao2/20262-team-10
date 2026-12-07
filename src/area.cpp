@@ -424,6 +424,50 @@ double Area::getGastoDaArea(double precoLeite, SacaRacao** relatorioRacoes) {
     return total;
 }
 
+double Area::getCustoExtraDiario() { return 0.0; }
+
+// Mesmas regras do getGastoDaArea, do getSacosGastosNaArea e das receitas da Farm, mas numa passada so:
+// o tipo de racao de cada animal e lido uma vez (antes eram varias std::string por animal por dia)
+void Area::acumularResumoDiario(ResumoDiario& resumo, double precoLeite, double arrobaBoi, double arrobaVaca,
+                                SacaRacao** relatorioRacoes) {
+    const double fatorLotacao = calcularFatorSuperlotacao();
+    double gastoArea = 0.0;
+    ConsumoRacao sacosArea;
+
+    for (int i = 0; i < qtdAtualDeAnimais; i++) {
+        Animal* animal = rebanho[i];
+        if (animal == nullptr) continue;
+        const string tipoRacao = animal->getTipoRacao();
+
+        // gasto: quem come racao paga o fator de superlotacao
+        double gastoAnimal = animal->calcularGastoDiario(precoLeite, relatorioRacoes);
+        if (!tipoRacao.empty()) {
+            gastoAnimal *= fatorLotacao;
+        }
+        gastoArea += gastoAnimal;
+
+        // consumo de sacas por tipo de racao
+        const double sacos = animal->calcularSacosDiarios(relatorioRacoes);
+        if (tipoRacao == "Racao Engorda") sacosArea.engorda += sacos;
+        else if (tipoRacao == "Racao Avulsa") sacosArea.avulsa += sacos;
+        else if (tipoRacao == "Racao Recria") sacosArea.recria += sacos;
+
+        // receita: leite vira dinheiro no caixa; ganho de peso so valoriza o rebanho
+        if (dynamic_cast<Vaca*>(animal) != nullptr) {
+            resumo.receitaCaixa += animal->calcularReceitaDiaria(precoLeite);
+        } else if (dynamic_cast<Boicorte*>(animal) != nullptr) {
+            resumo.valorizacao += animal->calcularReceitaDiaria(arrobaBoi);
+        } else if (dynamic_cast<Bezerro*>(animal) != nullptr) {
+            resumo.valorizacao += animal->calcularReceitaDiaria((animal->getSexo() == 'F') ? arrobaVaca : arrobaBoi);
+        }
+    }
+
+    resumo.gasto += gastoArea + getCustoExtraDiario();
+    resumo.sacos.engorda += sacosArea.engorda * fatorLotacao;
+    resumo.sacos.avulsa += sacosArea.avulsa * fatorLotacao;
+    resumo.sacos.recria += sacosArea.recria * fatorLotacao;
+}
+
 //getters
 string Area::getNomeArea()        { return nome; }
 string Area::getEstadoPasto()     { return estadoPasto; }
@@ -438,7 +482,11 @@ void Area::setNomeArea(string n) {
 }
 
 void Area::setEstadoPasto(string estado) {
-    estadoPasto = normalizarEValidarEstadoPasto(estado);
+    string novoEstado = normalizarEValidarEstadoPasto(estado);
+    if (novoEstado != estadoPasto) {
+        pontosDesgastePasto = 0.0; // reforma (ou mudanca manual): o desgaste recomeca do zero no novo estado
+    }
+    estadoPasto = novoEstado;
     atualizarCapacidadeMaxima();
     if (qtdAtualDeAnimais > capacidadeMaxima) {
         std::cout << "Atencao: com o novo estado do pasto, a lotacao subiu para " << calcularLotacaoArea() << "%" << std::endl;

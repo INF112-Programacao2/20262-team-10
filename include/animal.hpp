@@ -37,6 +37,7 @@ protected:
     virtual bool obterRazaoProducao(double& razao) const;
      // soma kg ao peso sem ultrapassar o teto (quem ja esta acima do teto nao perde peso)
     void ganharPeso(double kg, double teto);
+    void atualizarGanhoMedioPeso(); // ganho medio de vida (kg/dia) a partir do peso e da idade atuais
 
 public:
     Animal(std::string id, char s, double p);

@@ -105,6 +105,7 @@ double Boicorte::calcularGastoDiario([[maybe_unused]] double precoLeite, SacaRac
 
 double Boicorte::calcularReceitaDiaria(double valorMercado) { //precoLeite alias precoArroba
     if (EmQuarentena) return 0.0;
+    if (peso >= PESO_MAXIMO_BOICORTE) return 0.0; // no teto nao engorda mais, entao nao valoriza
     if(faseEngorda){
         return ((rendimentoCarcaca*1.4)/15) * valorMercado;
     }

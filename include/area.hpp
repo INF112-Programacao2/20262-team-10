@@ -20,6 +20,14 @@ struct ContagemRebanho {
     }
 };
 
+// Resumo financeiro e de consumo de UM dia, somado area por area em uma unica passada pelo rebanho
+struct ResumoDiario {
+    double receitaCaixa = 0.0; // leite das vacas: entra no saldo de caixa
+    double valorizacao = 0.0;  // ganho de peso de boi de corte e bezerro: fica fora do caixa
+    double gasto = 0.0;        // racao (com fator de superlotacao), leite dos bezerros e custos extras da area
+    ConsumoRacao sacos;        // sacas por tipo de racao (com fator de superlotacao)
+};
+
 // Representa um pasto/area da fazenda e o rebanho
 class Area {
     protected:
@@ -56,6 +64,11 @@ class Area {
         Animal* buscarAnimal(string id);
         double getGastoIndividual(string id, double precoLeite, SacaRacao** relatorioRacoes);
         virtual double getGastoDaArea(double precoLeite, SacaRacao** relatorioRacoes);
+        // custo diario da area alem do rebanho (a quarentena soma o custo hospitalar)
+        virtual double getCustoExtraDiario();
+        // soma o dia desta area no resumo da fazenda em UMA passada pelo rebanho (o motor do tempo chama todo dia)
+        void acumularResumoDiario(ResumoDiario& resumo, double precoLeite, double arrobaBoi, double arrobaVaca,
+                                  SacaRacao** relatorioRacoes);
         void listarAnimais() const;
 
         // getters

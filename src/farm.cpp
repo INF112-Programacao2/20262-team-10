@@ -219,8 +219,9 @@ void Farm::listarAreas() const {
 
 void Farm::emitirRelatorioOperacional() {
     double gastoDia = calcularGastoTotalDiarioFazenda();
-    double receitaDia = calcularReceitaTotalDiariaFazenda();
-    double lucroDia = calcularLucroGeralDiario();
+    double receitaDia = calcularReceitaCaixaDiaria();
+    double valorizacaoDia = calcularValorizacaoDiariaRebanho();
+    double lucroDia = receitaDia - gastoDia;
     ConsumoRacao sacosDia = calcularConsumoRacaoDiarioFazenda();
     ContagemRebanho rebanho = getContagemGlobalPorTipo();
 
@@ -234,9 +235,10 @@ void Farm::emitirRelatorioOperacional() {
               << " | Bezerros: " << rebanho.bezerros << ")" << std::endl;
 
     std::cout << "\nFinanceiro diario:" << std::endl;
-    std::cout << "  Receita: R$ " << receitaDia << std::endl;
-    std::cout << "  Gasto:   R$ " << gastoDia << std::endl;
-    std::cout << "  Lucro:   R$ " << lucroDia << std::endl;
+    std::cout << "  Receita (leite, entra no caixa): R$ " << receitaDia << std::endl;
+    std::cout << "  Gasto:                           R$ " << gastoDia << std::endl;
+    std::cout << "  Lucro de caixa:                  R$ " << lucroDia << std::endl;
+    std::cout << "  Valorizacao do rebanho (ganho de peso, fora do caixa): R$ " << valorizacaoDia << std::endl;
 
     std::cout << "\nConsumo de racao (diario / estimativa 30 dias):" << std::endl;
     std::cout << "  Engorda: " << sacosDia.engorda << " sacos/dia (" << sacosDia.engorda * 30.0 << " sacos/mes)" << std::endl;
@@ -336,17 +338,19 @@ void Farm::emitirAlertas() {
 }
 
 void Farm::emitirRelatorioBreakEvenEVendas() {
-    double receitaDia = calcularReceitaTotalDiariaFazenda();
+    double receitaDia = calcularReceitaCaixaDiaria();
     double gastoDia = calcularGastoTotalDiarioFazenda();
     double lucroDia = receitaDia - gastoDia;
+    double valorizacaoDia = calcularValorizacaoDiariaRebanho();
 
     std::cout << std::fixed << std::setprecision(2);
     std::cout << "\n--- Caixa e Break-Even ---" << std::endl;
 
     std::cout << "\nFinanceiro diario (ritmo atual):" << std::endl;
-    std::cout << "  Receita diaria: R$ " << receitaDia << std::endl;
+    std::cout << "  Receita diaria (leite): R$ " << receitaDia << std::endl;
     std::cout << "  Gasto diario:   R$ " << gastoDia << std::endl;
-    std::cout << "  Lucro/prejuizo diario liquido: R$ " << lucroDia << std::endl;
+    std::cout << "  Lucro/prejuizo diario de caixa: R$ " << lucroDia << std::endl;
+    std::cout << "  Valorizacao diaria do rebanho (ganho de peso; vira dinheiro so na venda): R$ " << valorizacaoDia << std::endl;
 
     std::cout << "\nCaixa e acumulados:" << std::endl;
     std::cout << "  Saldo em caixa: R$ " << saldoCaixa << std::endl;
@@ -2145,58 +2149,45 @@ std::string Farm::registrarNascimento(const std::string& idFemea, const std::str
     return id;
 }
 
-double Farm::calcularGastoTotalDiarioFazenda() {
+// Resumo do dia da fazenda inteira (receita de caixa, valorizacao, gasto e sacas) em UMA passada pelo rebanho
+ResumoDiario Farm::calcularResumoDiarioFazenda() {
     if (proprietario == nullptr) {
         throw std::runtime_error("Proprietario nao definido na fazenda!");
     }
 
-    double total = 0.0;
-    double precoLeite = proprietario->getPrecoLeite();
+    ResumoDiario resumo;
+    const double precoLeite = proprietario->getPrecoLeite();
+    const double arrobaBoi = proprietario->getCotacaoArrobaBoi();
+    const double arrobaVaca = proprietario->getCotacaoArrobaVaca();
     SacaRacao** relatorio = proprietario->getRelatorioRacao();
 
     for (int i = 0; i < qtdAreas; i++) {
         if (area[i] != nullptr) {
-            total += area[i]->getGastoDaArea(precoLeite, relatorio);
+            area[i]->acumularResumoDiario(resumo, precoLeite, arrobaBoi, arrobaVaca, relatorio);
         }
     }
-    return total;
+    return resumo;
 }
 
-double Farm::calcularReceitaTotalDiariaFazenda() {
-    if (proprietario == nullptr) {
-        throw std::runtime_error("Proprietario nao definido na fazenda!");
-    }
-
-    double total = 0.0;
-    double precoLeite = proprietario->getPrecoLeite();
-    double arrobaBoi = proprietario->getCotacaoArrobaBoi();
-    double arrobaVaca = proprietario->getCotacaoArrobaVaca();
-
-    for (int i = 0; i < qtdAreas; i++) {
-        if (area[i] == nullptr) continue;
-
-        Animal** rebanho = area[i]->getRebanho();
-        int qtd = area[i]->getQtdAnimais();
-
-        for (int j = 0; j < qtd; j++) {
-            if (rebanho[j] == nullptr) continue;
-
-            std::string tipo = rebanho[j]->getTipo();
-            if (tipo == "vaca") {
-                total += rebanho[j]->calcularReceitaDiaria(precoLeite);
-            } else if (tipo == "boicorte") {
-                total += rebanho[j]->calcularReceitaDiaria(arrobaBoi);
-            } else if (tipo == "bezerro") {
-                double arrobaRef = (rebanho[j]->getSexo() == 'F') ? arrobaVaca : arrobaBoi;
-                total += rebanho[j]->calcularReceitaDiaria(arrobaRef);
-            }
-        }
-    }
-    return total;
+double Farm::calcularGastoTotalDiarioFazenda() {
+    return calcularResumoDiarioFazenda().gasto;
 }
 
+// Receita que vira DINHEIRO no caixa: so o leite das vacas (a venda de animal entra pelo venderAnimal)
+double Farm::calcularReceitaCaixaDiaria() {
+    return calcularResumoDiarioFazenda().receitaCaixa;
+}
+
+// Valorizacao do rebanho: ganho de peso de boi de corte e bezerro. NAO e dinheiro no caixa: so vira dinheiro
+// quando o animal for vendido (somar os dois contaria o mesmo ganho duas vezes)
+double Farm::calcularValorizacaoDiariaRebanho() {
+    return calcularResumoDiarioFazenda().valorizacao;
+}
+
+// lucro de CAIXA do dia (leite - gastos); a valorizacao do rebanho fica de fora
 double Farm::calcularLucroGeralDiario() {
-    return calcularReceitaTotalDiariaFazenda() - calcularGastoTotalDiarioFazenda();
+    const ResumoDiario dia = calcularResumoDiarioFazenda();
+    return dia.receitaCaixa - dia.gasto;
 }
 
 std::string Farm::gerarProximoId(const std::string& tipo) {
@@ -2235,22 +2226,7 @@ void Farm::adicionarAnimalNaArea(const std::string& nomeArea, Animal* a, bool si
 }
 
 ConsumoRacao Farm::calcularConsumoRacaoDiarioFazenda() {
-    if (proprietario == nullptr) {
-        throw std::runtime_error("Proprietario nao definido na fazenda!");
-    }
-
-    ConsumoRacao total;
-    SacaRacao** relatorio = proprietario->getRelatorioRacao();
-
-    for (int i = 0; i < qtdAreas; i++) {
-        if (area[i] != nullptr) {
-            ConsumoRacao parcial = area[i]->getSacosGastosNaArea(relatorio);
-            total.engorda += parcial.engorda;
-            total.avulsa += parcial.avulsa;
-            total.recria += parcial.recria;
-        }
-    }
-    return total;
+    return calcularResumoDiarioFazenda().sacos;
 }
 
 int Farm::listarFazendasDoUsuario(User* proprietario) {
@@ -2597,7 +2573,8 @@ namespace {
         int qtdDias = 0;
         double saldoInicial = 0.0;
         double saldoFinal = 0.0;
-        double receita = 0.0;
+        double receita = 0.0;      // so o que entrou no caixa (leite)
+        double valorizacao = 0.0;  // ganho de peso do rebanho no periodo (fora do caixa)
         double gasto = 0.0;
         double lucroDiarioFinal = 0.0;
         ConsumoRacao sacas;
@@ -2650,9 +2627,10 @@ namespace {
                   << " (" << r.qtdDias << (r.qtdDias == 1 ? " dia" : " dias") << ")\n";
 
         std::cout << "\n--- FINANCEIRO ---\n";
-        std::cout << "Receita do periodo:   R$ " << r.receita << "\n";
-        std::cout << "Gasto do periodo:     R$ " << r.gasto << "\n";
-        std::cout << "Resultado liquido:    R$ " << (r.receita - r.gasto) << "\n";
+        std::cout << "Receita do periodo (leite): R$ " << r.receita << "\n";
+        std::cout << "Gasto do periodo:           R$ " << r.gasto << "\n";
+        std::cout << "Resultado de caixa:         R$ " << (r.receita - r.gasto) << "\n";
+        std::cout << "Valorizacao do rebanho (ganho de peso, vira dinheiro so na venda): R$ " << r.valorizacao << "\n";
         std::cout << "Caixa: R$ " << r.saldoInicial << " -> R$ " << r.saldoFinal << "\n";
         std::cout << "Resultado diario no ultimo dia: R$ " << r.lucroDiarioFinal << "/dia\n";
         if (r.saldoFinal < 0.0) {
@@ -2776,27 +2754,23 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
         // 1) o relogio anda
         diaAtualSimulacao++;
 
-        // 2) financeiro e consumo do dia (estado do rebanho no INICIO do dia, ja com o preco da racao reajustado)
-        const double receitaDia = calcularReceitaTotalDiariaFazenda();
-        const double gastoDia = calcularGastoTotalDiarioFazenda();
-        const ConsumoRacao consumoDia = calcularConsumoRacaoDiarioFazenda();
-        saldoCaixa += receitaDia - gastoDia;
-        r.receita += receitaDia;
-        r.gasto += gastoDia;
-        r.lucroDiarioFinal = receitaDia - gastoDia;
-        r.sacas.engorda += consumoDia.engorda;
-        r.sacas.avulsa += consumoDia.avulsa;
-        r.sacas.recria += consumoDia.recria;
-        r.gastoRacao += consumoDia.engorda * ajuste.precoVigente("Racao Engorda")
-                      + consumoDia.avulsa * ajuste.precoVigente("Racao Avulsa")
-                      + consumoDia.recria * ajuste.precoVigente("Racao Recria");
-        r.gastoRacaoSemDolar += consumoDia.engorda * ajuste.precoOriginal("Racao Engorda")
-                              + consumoDia.avulsa * ajuste.precoOriginal("Racao Avulsa")
-                              + consumoDia.recria * ajuste.precoOriginal("Racao Recria");
+        // 2) UMA passada por area: financeiro e consumo (estado do INICIO do dia, ja com o preco da racao
+        //    reajustado) -> desgaste do pasto -> biologia. As areas sao independentes, entao fazer tudo de uma
+        //    area antes de passar para a proxima da o mesmo resultado de antes, sem varrer o rebanho 4 vezes
+        const double precoLeite = proprietario->getPrecoLeite();
+        const double arrobaBoi = proprietario->getCotacaoArrobaBoi();
+        const double arrobaVaca = proprietario->getCotacaoArrobaVaca();
+        SacaRacao** relatorio = proprietario->getRelatorioRacao();
+        const bool completouMes = (diaAtualSimulacao % DIAS_POR_MES == 0);
+        ResumoDiario resumoDia;
 
-        // 3) pasto: areas lotadas desgastam; o estado pode cair (e a capacidade cai junto)
         for (int i = 0; i < qtdAreas; i++) {
             if (area[i] == nullptr) continue;
+
+            // 2a) financeiro e consumo (so o leite entra no caixa; ganho de peso vira valorizacao do rebanho)
+            area[i]->acumularResumoDiario(resumoDia, precoLeite, arrobaBoi, arrobaVaca, relatorio);
+
+            // 2b) pasto: areas lotadas desgastam; o estado pode cair (e a capacidade cai junto)
             const std::string estadoAntes = area[i]->getEstadoPasto();
             const double lotacaoAntes = area[i]->calcularLotacaoArea();
             if (area[i]->atualizarDesgastePastoDia()) {
@@ -2812,12 +2786,8 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
                     eventosNaoListados++;
                 }
             }
-        }
 
-        // 4) biologia e sanidade: cada animal sabe crescer do seu jeito (polimorfismo)
-        const bool completouMes = (diaAtualSimulacao % DIAS_POR_MES == 0);
-        for (int i = 0; i < qtdAreas; i++) {
-            if (area[i] == nullptr) continue;
+            // 2c) biologia e sanidade: cada animal sabe crescer do seu jeito (polimorfismo)
             Animal** rebanho = area[i]->getRebanho();
             const int qtd = area[i]->getQtdAnimais();
             for (int j = 0; j < qtd; j++) {
@@ -2827,6 +2797,25 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
             }
         }
 
+        // 3) caixa e acumulados do periodo
+        const double receitaDia = resumoDia.receitaCaixa;
+        const double gastoDia = resumoDia.gasto;
+        const ConsumoRacao& consumoDia = resumoDia.sacos;
+        saldoCaixa += receitaDia - gastoDia;
+        r.receita += receitaDia;
+        r.valorizacao += resumoDia.valorizacao;
+        r.gasto += gastoDia;
+        r.lucroDiarioFinal = receitaDia - gastoDia;
+        r.sacas.engorda += consumoDia.engorda;
+        r.sacas.avulsa += consumoDia.avulsa;
+        r.sacas.recria += consumoDia.recria;
+        r.gastoRacao += consumoDia.engorda * ajuste.precoVigente("Racao Engorda")
+                      + consumoDia.avulsa * ajuste.precoVigente("Racao Avulsa")
+                      + consumoDia.recria * ajuste.precoVigente("Racao Recria");
+        r.gastoRacaoSemDolar += consumoDia.engorda * ajuste.precoOriginal("Racao Engorda")
+                              + consumoDia.avulsa * ajuste.precoOriginal("Racao Avulsa")
+                              + consumoDia.recria * ajuste.precoOriginal("Racao Recria");
+
         //quarentena: so as fichas andam (a carencia ja avancou acima, em Animal::avancarUmDia)
          for (int i = 0; i < qtdAreas; i++) {
             AreaQuarentena* quarentena = dynamic_cast<AreaQuarentena*>(area[i]);
@@ -2835,7 +2824,7 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
             }
         }
 
-        // 5) linha do tempo: pontos igualmente espaçados, o ultimo e sempre o ultimo dia
+        // 4) linha do tempo: pontos igualmente espaçados, o ultimo e sempre o ultimo dia
         if (qtdCheckpoints < totalCheckpoints && dia == ((qtdCheckpoints + 1) * qtdDias) / totalCheckpoints) {
             const FotoRebanho foto = fotografarRebanho(area, qtdAreas);
             Checkpoint& c = checkpoints[qtdCheckpoints++];

@@ -247,7 +247,11 @@ double AreaQuarentena::custoDiario(double precoLeite, SacaRacao** relatorioRacoe
 
 //gasto em dinheiro: racao (calculada pela Area) + isolamento. receita perdida nao entra aqui
 double AreaQuarentena::getGastoDaArea(double precoLeite, SacaRacao** relatorioRacoes){
-    return Area::getGastoDaArea(precoLeite, relatorioRacoes) + calculaPrecoHospitalarDiarioTotal();
+    return Area::getGastoDaArea(precoLeite, relatorioRacoes) + getCustoExtraDiario();
+}
+
+double AreaQuarentena::getCustoExtraDiario(){
+    return calculaPrecoHospitalarDiarioTotal();
 }
 
 void AreaQuarentena::listarPacientesNestaQuarentena() const{

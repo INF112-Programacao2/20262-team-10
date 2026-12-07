@@ -255,17 +255,23 @@ User* User::carregarUsuario(std::string login, std::string senha) {
     return nullptr;
 }
 
-void User::atualizarCotacaoDolar() {
-//garante que vai funcionar no windows tambem
+// Consulta o dolar na API SEM alterar o usuario (a simulacao usa isso: o dolar salvo continua sendo a
+// referencia dos precos de racao). Devolve false se nao conseguiu (sem internet, resposta vazia...)
+bool User::consultarCotacaoDolar(double& cotacao) {
+    std::filesystem::create_directories("./data"); // o curl grava a resposta aqui
+//garante que vai funcionar no windows tambem; --max-time evita travar o terminal quando esta offline
 #ifdef _WIN32
-    system("curl -s https://economia.awesomeapi.com.br/last/USD-BRL > ./data/cotacao.txt");
+    const int retornoCurl = system("curl -s --max-time 5 https://economia.awesomeapi.com.br/last/USD-BRL > ./data/cotacao.txt");
 #else
-    system("curl -s \"https://economia.awesomeapi.com.br/last/USD-BRL\" > ./data/cotacao.txt");
+    const int retornoCurl = system("curl -s --max-time 5 \"https://economia.awesomeapi.com.br/last/USD-BRL\" > ./data/cotacao.txt");
 #endif
+    if (retornoCurl != 0) {
+        return false; // curl falhou (sem internet, tempo esgotado...)
+    }
 
     std::ifstream arquivo("./data/cotacao.txt");
     if (!arquivo.is_open()) {
-        throw std::runtime_error("Falha ao abrir ou criar o arquivo");
+        return false;
     }
     
     std::string linha;
@@ -277,32 +283,48 @@ void User::atualizarCotacaoDolar() {
 
     std::string chave = "\"bid\":\"";
     size_t posInicial = conteudoCompleto.find(chave);
-
-    if (posInicial != std::string::npos) {
-        // Pula os caracteres da chave para chegar no início do número
-        posInicial += chave.length(); 
-        
-        // Encontra onde o número termina (a próxima aspa)
-        size_t posFinal = conteudoCompleto.find("\"", posInicial); 
-        
-        // Recorta o texto do número e converte para double
-        std::string valorStr = conteudoCompleto.substr(posInicial, posFinal - posInicial);
-        this->cotacaoDolar = std::stod(valorStr);
+    if (posInicial == std::string::npos) {
+        return false;
     }
+    // Pula os caracteres da chave para chegar no início do número
+    posInicial += chave.length(); 
+    
+    // Encontra onde o número termina (a próxima aspa)
+    size_t posFinal = conteudoCompleto.find("\"", posInicial); 
+    if (posFinal == std::string::npos) {
+        return false;
+    }
+    
+    // Recorta o texto do número e converte para double
+    try {
+        double valor = std::stod(conteudoCompleto.substr(posInicial, posFinal - posInicial));
+        if (valor <= 0.0) {
+            return false;
+        }
+        cotacao = valor;
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
 
-    if (cotacaoDolar == -2) {
+// Atualiza o dolar do usuario (usado junto com o cadastro dos precos de racao)
+void User::atualizarCotacaoDolar() {
+    double cotacao = 0.0;
+    if (!consultarCotacaoDolar(cotacao)) {
         std::cout << "\nNao foi possivel atualizar a cotacao do dolar. O valor anterior foi mantido.\n";
-    } else {
-        std::cout << "\nCotacao do dolar atualizada:\n";
-        std::cout << "  Dolar atual: R$ " << cotacaoDolar << std::endl;
+        return;
     }
-};
+    cotacaoDolar = cotacao;
+    std::cout << "\nCotacao do dolar atualizada:\n";
+    std::cout << "  Dolar atual: R$ " << cotacaoDolar << std::endl;
+}
 
 void User::atualizarCotacaoArroba() {
 #ifdef _WIN32
-    system("curl -s https://agrodocai.com.br/api/v1/cotacao > ./data/cotacao_boi.txt");
+    system("curl -s --max-time 5 https://agrodocai.com.br/api/v1/cotacao > ./data/cotacao_boi.txt");
 #else
-    system("curl -s \"https://agrodocai.com.br/api/v1/cotacao\" > ./data/cotacao_boi.txt");
+    system("curl -s --max-time 5 \"https://agrodocai.com.br/api/v1/cotacao\" > ./data/cotacao_boi.txt");
 #endif
 
     std::ifstream arquivo("./data/cotacao_boi.txt"); 

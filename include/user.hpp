@@ -27,6 +27,7 @@ class User {
         ~User();
         static std::string gerarHash(const std::string& senha); //gera o hash da senha
         static bool autenticar(std::string login, std::string senha);
+        bool consultarCotacaoDolar(double& cotacao); //so consulta a API, nao altera o usuario
         void atualizarCotacaoDolar();
         void atualizarCotacaoArroba();
         void atualizarCotacoes();

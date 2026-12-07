@@ -96,8 +96,10 @@ class Farm{
         double getSaldoCaixa() const;
 
         // financeiro e consumo
+        ResumoDiario calcularResumoDiarioFazenda(); // tudo do dia numa passada so (usado pelo motor do tempo)
         double calcularGastoTotalDiarioFazenda();
-        double calcularReceitaTotalDiariaFazenda();
+        double calcularReceitaCaixaDiaria();       // leite: entra no saldo de caixa
+        double calcularValorizacaoDiariaRebanho(); // ganho de peso: fora do caixa (vira dinheiro na venda)
         double calcularLucroGeralDiario();
         ConsumoRacao calcularConsumoRacaoDiarioFazenda();
         void emitirRelatorioBreakEvenEVendas();

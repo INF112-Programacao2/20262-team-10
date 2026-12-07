@@ -275,6 +275,61 @@ int main(int argc, char** argv) {
     std::cout << "== M9. entrada vazia/stdin fechado: o motor nunca le o teclado ==\n";
     { User u("a", "b", "c", "d"); Farm f("F", "L", &u); montar(f); capturar([&] { f.avancarDiaSimulacao(30); }); check(true, "terminou sem ler stdin"); }
 
+    std::cout << "== M10. teto de peso: no teto o animal nao valoriza mais (sem dinheiro fantasma) ==\n";
+    {
+        Boicorte noTeto("BT", 700.0, 30, 0, 0); noTeto.setFaseEngorda(true); noTeto.setrendimentoCarcaca(0.55);
+        Boicorte abaixo("BA", 699.0, 30, 0, 0); abaixo.setFaseEngorda(true); abaixo.setrendimentoCarcaca(0.55);
+        check(noTeto.calcularReceitaDiaria(300.0) == 0.0 && abaixo.calcularReceitaDiaria(300.0) > 0.0, "boi de corte: 700 kg -> 0, 699 kg -> ainda valoriza");
+        Bezerro bzTeto("ZT", 'M', 400.0, 10, 0, 0, nullptr, 4.0, 0.7, 0, false);
+        check(bzTeto.calcularReceitaDiaria(300.0) == 0.0, "bezerro: 400 kg -> 0");
+        User u("a", "b", "c", "d"); Farm f("F", "L", &u);
+        f.adicionarArea(new Area("P", "bom", 100.0), true);
+        Boicorte* b = new Boicorte("B700", 700.0, 30, 0, 0); b->setFaseEngorda(true); b->setrendimentoCarcaca(0.55);
+        f.adicionarAnimalNaArea("P", b, true);
+        const double gastoDia = f.calcularGastoTotalDiarioFazenda();
+        capturar([&] { f.avancarDiaSimulacao(30); });
+        check(f.calcularValorizacaoDiariaRebanho() == 0.0 && perto(f.getSaldoCaixa(), -30.0 * gastoDia, 1e-6), "30 dias com boi no teto: caixa = so os gastos", std::to_string(f.getSaldoCaixa()));
+    }
+
+    std::cout << "== M11. caixa so com dinheiro real: leite entra, ganho de peso fica fora (sem dupla contagem) ==\n";
+    {
+        User u("a", "b", "c", "d"); Farm f("F", "L", &u);
+        f.adicionarArea(new Area("P", "bom", 100.0), true);
+        Boicorte* b = new Boicorte("BC", 500.0, 20, 0, 0); b->setFaseEngorda(true); b->setrendimentoCarcaca(0.52);
+        f.adicionarAnimalNaArea("P", b, true);
+        check(f.calcularReceitaCaixaDiaria() == 0.0 && f.calcularValorizacaoDiariaRebanho() > 0.0, "boi engordando: valoriza, mas nao poe dinheiro no caixa");
+        check(perto(f.calcularLucroGeralDiario(), -f.calcularGastoTotalDiarioFazenda()), "lucro de caixa = -gasto quando nao ha leite");
+        Vaca* v = new Vaca("VL", 500.0, 30, 0, 0); v->setEmLactacao(true); v->setProducaoLeiteDia(20.0);
+        f.adicionarAnimalNaArea("P", v, true);
+        check(perto(f.calcularReceitaCaixaDiaria(), 20.0 * u.getPrecoLeite()), "vaca: 20 L x preco do leite entram no caixa");
+        const ResumoDiario d = f.calcularResumoDiarioFazenda();
+        const ConsumoRacao c = f.calcularConsumoRacaoDiarioFazenda();
+        check(d.gasto == f.calcularGastoTotalDiarioFazenda() && d.receitaCaixa == f.calcularReceitaCaixaDiaria() && d.sacos.engorda == c.engorda && d.sacos.avulsa == c.avulsa,
+              "resumo de uma passada = funcoes separadas");
+    }
+
+    std::cout << "== M12. reformar o pasto zera o desgaste acumulado ==\n";
+    {
+        Area a("P", "ruim", 10.0);
+        a.setPontosDesgastePasto(59.0);
+        capturar([&] { a.setEstadoPasto("ruim"); });
+        check(perto(a.getPontosDesgastePasto(), 59.0), "mesmo estado: desgaste mantido");
+        capturar([&] { a.setEstadoPasto("muito bom"); });
+        check(a.getPontosDesgastePasto() == 0.0 && a.getEstadoPasto() == "muito bom", "estado novo: desgaste volta a 0");
+    }
+
+    std::cout << "== M13. ganho medio de peso acompanha a simulacao ==\n";
+    {
+        User u("a", "b", "c", "d"); Farm f("F", "L", &u);
+        f.adicionarArea(new Area("P", "bom", 100.0), true);
+        Boicorte* b = new Boicorte("BG", 400.0, 12, 0, 0); // fase normal: +0,7 kg/dia
+        f.adicionarAnimalNaArea("P", b, true);
+        const double antes = b->getGanhoMedioPeso();
+        capturar([&] { f.avancarDiaSimulacao(30); });
+        const double esperado = (421.0 - 35.0) / (13 * 30.0); // (peso - peso ao nascer padrao) / dias de vida
+        check(antes == 0.0 && perto(b->getGanhoMedioPeso(), esperado, 1e-9), "apos 1 mes: ganho medio recalculado", std::to_string(b->getGanhoMedioPeso()));
+    }
+
     if (argc > 1) {   // modo desempenho: ./teste_motor perf <animais> <dias>
         const int n = std::atoi(argv[1]), dias = std::atoi(argv[2]);
         User u("a", "b", "c", "d"); Farm f("F", "L", &u);

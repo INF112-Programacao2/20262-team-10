@@ -1135,6 +1135,28 @@ void menuCotacoesRacoes(User* usuarioAtual) {
 }
 // Pergunta quanto tempo avancar, busca o dolar atualizado na API e roda a simulacao.
 // So marca 'alterou' (e o painel salva a fazenda) se a simulacao realmente rodar.
+// referencia = dolar salvo no usuario (em que os precos de racao foram cadastrados); atual = consulta na API.
+// O dolar consultado NAO e salvo: se fosse, a referencia mudaria sem a racao mudar junto (efeito "catraca")
+static CenarioDolar montarCenarioDolar(User* usuario) {
+    CenarioDolar cenario;
+    cenario.referencia = usuario->getCotacaoDolar();
+    std::cout << "\nConsultando a cotacao do dolar na API...\n";
+    double consultado = 0.0;
+    if (usuario->consultarCotacaoDolar(consultado)) {
+        cenario.atual = consultado;
+        std::cout << "Dolar hoje: R$ " << consultado << "\n";
+    } else {
+        cenario.atual = cenario.referencia;
+        std::cout << "Nao foi possivel consultar o dolar. Simulando sem reajuste da racao.\n";
+    }
+    if (cenario.referencia <= 0.0 && cenario.atual > 0.0) {
+        // primeira cotacao da conta: vira a referencia dos precos de racao cadastrados (sem reajuste)
+        cenario.referencia = cenario.atual;
+        usuario->setCotacaoDolar(cenario.atual);
+    }
+    return cenario;
+}
+
 void menuAvancarTempo(Farm* fazendaAtual, User* usuarioAtual, bool& alterou) {
     const int DIAS_POR_UNIDADE[] = {0, 1, 7, 30, 365};
     const char* const NOME_UNIDADE[] = {"", "dias", "semanas", "meses", "anos"};
@@ -1196,24 +1218,13 @@ void menuAvancarTempo(Farm* fazendaAtual, User* usuarioAtual, bool& alterou) {
         return;
     }
 
-    // toda previsao que depende do dolar usa a cotacao atualizada na API (se falhar, mantem o ultimo valor)
-    CenarioDolar cenario;
-    cenario.referencia = usuarioAtual->getCotacaoDolar(); // cotacao em que os precos de racao foram cadastrados
-    std::cout << "\nAtualizando a cotacao do dolar na API...";
-    try {
-        usuarioAtual->atualizarCotacaoDolar();
-    } catch (const std::exception& e) {
-        std::cout << "\nNao foi possivel atualizar o dolar (" << e.what() << "). Mantendo o ultimo valor conhecido.\n";
-    }
-    cenario.atual = usuarioAtual->getCotacaoDolar();
-    if (cenario.referencia <= 0.0 && cenario.atual > 0.0) {
-        cenario.referencia = cenario.atual; // primeira cotacao da conta: sem reajuste, mas com valores em US$
-    }
+    // toda previsao que depende do dolar compara o dolar de hoje (API) com o da referencia da racao
+    CenarioDolar cenario = montarCenarioDolar(usuarioAtual);
 
     std::cout << "\nSimulando, aguarde..." << std::flush;
     fazendaAtual->avancarDiaSimulacao(dias, cenario);
     alterou = true;
-    usuarioAtual->salvarEmArquivo(); // guarda o dolar atualizado
+    usuarioAtual->salvarEmArquivo(); // so muda o dolar salvo na 1a cotacao da conta
     pausarTela();
 }
 
@@ -1330,24 +1341,7 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
                         throw std::runtime_error("SIMULAR exige: SIMULAR <dias>");
                     }
 
-                    CenarioDolar cenario;
-                    cenario.referencia = usuario->getCotacaoDolar();
-
-                    std::cout << "\nAtualizando cotacao do dolar na API...\n";
-
-                    try {
-                        usuario->atualizarCotacaoDolar();
-                    } catch (const std::exception& e) {
-                        std::cout << "Nao foi possivel atualizar o dolar ("
-                                  << e.what()
-                                  << "). Mantendo o ultimo valor conhecido.\n";
-                    }
-
-                    cenario.atual = usuario->getCotacaoDolar();
-
-                    if (cenario.referencia <= 0.0 && cenario.atual > 0.0) {
-                        cenario.referencia = cenario.atual;
-                    }
+                    CenarioDolar cenario = montarCenarioDolar(usuario.get());
 
                     fazenda->avancarDiaSimulacao(dias, cenario);
                     usuario->salvarEmArquivo();

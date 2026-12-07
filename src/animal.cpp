@@ -166,6 +166,11 @@ void Animal::registrarPesagem(double novoPeso, int novaIdadeMeses)
     if (novaIdadeMeses < 0) throw std::invalid_argument("Idade invalida!");
     peso = novoPeso;
     idadeMeses = novaIdadeMeses;
+    atualizarGanhoMedioPeso();
+}
+
+void Animal::atualizarGanhoMedioPeso()
+{
     if (idadeMeses > 0) {
         double base = (pesoNascimento > 0.0) ? pesoNascimento : PESO_NASC_PADRAO;
         double g = (peso - base) / (idadeMeses * 30.0);
@@ -265,11 +270,14 @@ Animal::~Animal()
     delete historico;
 }
 
-// regra comum a todos: a cada 30 dias de simulacao o animal ganha um mes de idade e a carencia sanitaria
-// (se houver) diminui um dia
+// regra comum a todos: a cada 30 dias de simulacao o animal ganha um mes de idade (e o ganho medio de peso
+// e recalculado, senao o score genetico usaria um ganho congelado) e a carencia sanitaria diminui um dia
 void Animal::avancarUmDia(bool completouMes)
 {
-    if (completouMes) idadeMeses++;
+    if (completouMes) {
+        idadeMeses++;
+        atualizarGanhoMedioPeso();
+    }
     avancarDiaSanitario();
 }
 
