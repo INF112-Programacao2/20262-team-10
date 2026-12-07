@@ -1648,6 +1648,7 @@ void Farm::salvarFazenda() {
 
     salvarDesgastePasto();
     salvarQuarentena();
+    salvarHistoricos();
 
     //Salva todos os animais em 1 unica passada por especie
     int totalAnimais = getQuantidadeTotalAnimais();
@@ -1862,6 +1863,7 @@ Farm* Farm::carregarFazenda(User* proprietario, std::string nomeFazenda) {
 
         fazendaCarregada->carregarFichasQuarentena();
         fazendaCarregada->reconciliarQuarentena();
+        fazendaCarregada->carregarHistoricos();
 
         if (!areaSelecionadaSalva.empty()) {
             fazendaCarregada->areaAtual = areaSelecionadaSalva;
@@ -2411,6 +2413,94 @@ void Farm::reconciliarQuarentena() {
                 q->restaurarFicha(a->getId(), "ficha recuperada", areaPadrao, 0, 0.0);
                 std::cout << "Aviso: animal '" << a->getId() << "' estava na quarentena sem ficha; ficha recuperada (pronto para alta).\n";
             }
+        }
+    }
+}
+
+void Farm::salvarHistoricos() const {
+    if (proprietario == nullptr) return;
+    const std::string idDono = proprietario->getId();
+    const std::string caminho = "./data/historico_sanitario.txt";
+    const std::string caminhoTemp = "./data/historico_sanitario_temp.txt";
+
+    std::filesystem::create_directories("./data");
+    std::ifstream leitura(caminho);
+    std::ofstream temp(caminhoTemp);
+    if (!temp.is_open()) {
+        throw std::runtime_error("Falha ao criar arquivo temporario do historico sanitario.");
+    }
+
+    try {
+        temp << std::setprecision(10);
+        // preserva as linhas das outras fazendas
+        if (leitura.is_open()) {
+            std::string linha;
+            while (std::getline(leitura, linha)) {
+                std::istringstream iss(linha);
+                std::string donoLido, fazendaLida;
+                if (!(iss >> donoLido >> fazendaLida)) continue;
+                bool ehDestaFazenda = formatarTextoFarmCarregar(donoLido) == idDono &&
+                                      formatarTextoFarmCarregar(fazendaLida) == nome;
+                if (!ehDestaFazenda) temp << linha << "\n";
+            }
+            leitura.close();
+        }
+
+        // grava apenas os animais desta fazenda que possuem historico sanitario
+        for (int i = 0; i < qtdAreas; i++) {
+            if (area[i] == nullptr) continue;
+            Animal** rebanho = area[i]->getRebanho();
+            const int qtd = area[i]->getQtdAnimais();
+            for (int j = 0; j < qtd; j++) {
+                Animal* a = rebanho[j];
+                if (a == nullptr || !a->temHistorico()) continue;
+                const int qtdReg = a->getHistorico().get_QuantidadeAtual();
+                if (qtdReg <= 0) continue;
+
+                temp << formatarTextoFarmSalvar(idDono) << " "
+                     << formatarTextoFarmSalvar(nome) << " "
+                     << formatarTextoFarmSalvar(a->getId()) << " "
+                     << qtdReg;
+                a->getHistorico().escreverRegistros(temp);
+                temp << "\n";
+            }
+        }
+    } catch (...) {
+        if (leitura.is_open()) leitura.close();
+        temp.close();
+        std::remove(caminhoTemp.c_str());
+        throw;
+    }
+
+    temp.close();
+    std::remove(caminho.c_str());
+    std::rename(caminhoTemp.c_str(), caminho.c_str());
+}
+
+void Farm::carregarHistoricos() {
+    if (proprietario == nullptr) return;
+    const std::string idDono = proprietario->getId();
+
+    std::ifstream arq("./data/historico_sanitario.txt");
+    if (!arq.is_open()) return;
+
+    std::string linha;
+    while (std::getline(arq, linha)) {
+        std::istringstream iss(linha);
+        std::string donoLido, fazendaLida, idAnimalLido;
+        int qtdReg;
+        if (!(iss >> donoLido >> fazendaLida >> idAnimalLido >> qtdReg)) continue;
+
+        if (formatarTextoFarmCarregar(donoLido) != idDono ||
+            formatarTextoFarmCarregar(fazendaLida) != nome) {
+            continue;
+        }
+
+        Animal* animal = encontrarAnimalOpcional(formatarTextoFarmCarregar(idAnimalLido));
+        if (animal == nullptr) continue;
+
+        for (int i = 0; i < qtdReg; i++) {
+            if (!animal->getHistorico().lerRegistro(iss)) break;
         }
     }
 }

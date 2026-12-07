@@ -93,6 +93,9 @@ class AreaQuarentena : public Area {
 
         /** @brief Fecha a ficha (se houver) e remove o animal como em Area::removerAnimal(). */
         void removerAnimal(std::string idAnimal) override;
+
+        /** @brief Fecha a ficha (se houver), marca como fora de quarentena e extrai o animal da area. */
+        Animal* extrairAnimal(std::string idAnimal) override;
         /** @return prejuizo estimado ate a alta de todos (dias restantes x (receita perdida + isolamento)) */
         double estimativaPrejuizoIsolamento();
         /** @return custo hospitalar diario de todos os isolados */

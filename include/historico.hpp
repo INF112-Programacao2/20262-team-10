@@ -1,6 +1,8 @@
 #ifndef HISTORICO_HPP
 #define HISTORICO_HPP
 
+#include <iostream>
+
 #include <string>
 
 #include "registro.hpp"
@@ -90,7 +92,13 @@ class HistoricoSanitario{
          * @param diaFinal ultimo dia do intervalo (inclusive)
          * @return soma do custo das doses aplicadas no intervalo
          */
+
         double get_CustoNoPeriodo(int diaInicial, int diaFinal) const;
+
+        /** @brief Escreve os registros no arquivo de historico sanitario. */
+        void escreverRegistros(std::ostream& out) const;
+        /** @brief Le um registro gravado por escreverRegistros(). @return false se faltar algum campo */
+        bool lerRegistro(std::istream& in);
 
 };
 
