@@ -15,6 +15,7 @@
  *
  * Guarda uma copia do medicamento, o dia e o numero da dose, e conta os dias de carencia que faltam.
  */
+
 class RegistroSanitario{
     private:
 
@@ -33,6 +34,8 @@ class RegistroSanitario{
          */
         RegistroSanitario(const Medicamento& medicamento, int diaAplicacao, int numeroDose);
 
+        RegistroSanitario(const Medicamento& medicamento, int diaAplicacao, int numeroDose, int diasCarenciaRestantes);
+
         /** @name Getters */
         ///@{
         std::string get_nomeMedicamento() const;     ///< nome do medicamento aplicado
@@ -42,6 +45,7 @@ class RegistroSanitario{
         int get_DiasCarenciaRestantes() const;       ///< dias de carencia que ainda faltam
         std::string get_Tipo() const;                ///< categoria do medicamento em texto
         CategoriaMedicamento get_Categoria() const;  ///< categoria do medicamento
+        const Medicamento& get_Medicamento() const;
         ///@}
 
         /** @brief Passa um dia: a carencia diminui um dia (sem ficar negativa). */

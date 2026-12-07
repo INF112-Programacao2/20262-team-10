@@ -415,6 +415,9 @@ bool Animal::carregarBase(std::ifstream &in)
 
 }
 
+bool Animal::temHistorico() const{
+    return historico != nullptr;
+}
 
 HistoricoSanitario& Animal::getHistorico(){
     if (historico == nullptr) historico = new HistoricoSanitario();
@@ -430,7 +433,7 @@ bool Animal::aplicarMedicamento(const Medicamento& m, int dia){
 }
 
 bool Animal::emCarencia() const{
-    return historico != nullptr and historico->emCarencia();
+    return historico != nullptr && historico->emCarencia();
 }
 
 void Animal::avancarDiaSanitario(){

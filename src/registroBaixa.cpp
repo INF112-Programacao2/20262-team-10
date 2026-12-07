@@ -1,14 +1,23 @@
 #include <iostream>
 #include "registroBaixa.hpp"
 
+#include <stdexcept>
+
 RegistroBaixa::RegistroBaixa(std::string idAnimal, std::string tipoAnimal, TipoBaixa tipoBaixa,
     double valorRecebido, double custoInvestido, int diaBaixa)
     :idAnimal_(idAnimal), tipoAnimal_(tipoAnimal), tipoBaixa_(tipoBaixa),
     valorRecebido_(valorRecebido), custoInvestido_(custoInvestido), diaBaixa_(diaBaixa) {
 
+    if (idAnimal_.empty()) throw std::invalid_argument("O ID do animal nao pode ser vazio!");
+    if (tipoAnimal_.empty()) throw std::invalid_argument("O tipo do animal nao pode ser vazio!");
+    if (custoInvestido_ < 0.0) throw std::invalid_argument("O custo investido nao pode ser negativo!");
+    if (diaBaixa_ < 0) throw std::invalid_argument("O dia da baixa nao pode ser negativo!");
+
     // morte nao gera dinheiro
     if (tipoBaixa_ == MORTE) {
-        valorRecebido_ = 0;
+        valorRecebido_ = 0.0;
+    } else if (valorRecebido_ < 0.0) {
+        throw std::invalid_argument("O valor recebido na venda nao pode ser negativo!");
     }
 }
 

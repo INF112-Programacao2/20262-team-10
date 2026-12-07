@@ -123,6 +123,7 @@ public:
     /** @brief Escreve a linha completa do animal (base + campos da categoria). */
     virtual void escreverLinhaArquivo(std::ofstream& out) const = 0;
     virtual ~Animal();
+    bool temHistorico() const;
     /** @return historico sanitario do animal (criado na primeira chamada) */
     HistoricoSanitario& getHistorico();
     /**
@@ -170,6 +171,7 @@ public:
     double getAjusteDescendentes() const;     ///< ajuste do score pelos descendentes
     double getScoreGenetico() const;          ///< score genetico final (0 a 100)
     double getValorVendaSugerido() const;     ///< ultimo valor de venda calculado
+
     ///@}
 
     /** @name Setters */
@@ -222,6 +224,7 @@ public:
 
     /** @brief Imprime a ficha resumida do animal. */
     virtual void imprimirFichaParcial() const = 0;
+
 };
 
 #endif

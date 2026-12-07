@@ -115,7 +115,7 @@ class Area {
          * @param idAnimal ID do animal
          * @return o animal (quem chama vira dono) ou nullptr se nao estiver na area
          */
-        Animal* extrairAnimal(string idAnimal);
+        virtual Animal* extrairAnimal(string idAnimal);
         /**
          * @brief Tira varios animais do arquivo da categoria numa leitura so (usado na promocao e na venda em lote).
          * @param tipo "vaca", "touro", "boicorte" ou "bezerro"

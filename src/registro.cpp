@@ -1,7 +1,34 @@
 #include "registro.hpp"
 
+#include <stdexcept>
+
 RegistroSanitario::RegistroSanitario(const Medicamento& medicamento, int diaAplicacao, int numeroDose)
-    :medicamento_(medicamento), diaAplicacao_(diaAplicacao), numeroDose_(numeroDose), diasCarenciaRestantes_(medicamento.get_diasCarencia()){}
+    :medicamento_(medicamento), diaAplicacao_(diaAplicacao), numeroDose_(numeroDose), diasCarenciaRestantes_(medicamento.get_diasCarencia()){
+
+        if(diaAplicacao_ < 0) throw std::invalid_argument("O dia de aplicacao nao pode ser negativo!");
+        if(numeroDose_ <= 0) throw std::invalid_argument("O numero da dose deve ser maior que zero!");
+
+    }
+
+RegistroSanitario::RegistroSanitario(const Medicamento& medicamento, int diaAplicacao, int numeroDose, int diasCarenciaRestantes)
+    :medicamento_(medicamento), diaAplicacao_(diaAplicacao), numeroDose_(numeroDose), diasCarenciaRestantes_(diasCarenciaRestantes){
+
+    if(diaAplicacao_ < 0) throw std::invalid_argument("O dia de aplicacao nao pode ser negativo!");
+    if(numeroDose_ <= 0) throw std::invalid_argument("O numero da dose deve ser maior que zero!");
+    if(diasCarenciaRestantes_ < 0) diasCarenciaRestantes_ = 0;
+}
+
+void RegistroSanitario::avancarDia(){
+    if(diasCarenciaRestantes_ > 0){
+        diasCarenciaRestantes_--;
+    }
+}
+
+bool RegistroSanitario::emCarencia() const{
+    return diasCarenciaRestantes_ > 0;
+}
+
+//getters
 
 std::string RegistroSanitario::get_nomeMedicamento() const{
     return medicamento_.get_Nome();
@@ -31,12 +58,6 @@ CategoriaMedicamento RegistroSanitario::get_Categoria() const{
     return medicamento_.get_Categoria();
 }
 
-void RegistroSanitario::avancarDia(){
-    if(diasCarenciaRestantes_ > 0){
-        diasCarenciaRestantes_--;
-    }
-}
-
-bool RegistroSanitario::emCarencia() const{
-    return diasCarenciaRestantes_ > 0;
+const Medicamento& RegistroSanitario::get_Medicamento() const{
+    return medicamento_;
 }
