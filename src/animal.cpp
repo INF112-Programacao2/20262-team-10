@@ -22,7 +22,6 @@ namespace {
     const double W_PESO = 0.30, W_GANHO = 0.35, W_PROD = 0.35;
 
     double limitar(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
-    //Marco Tulio explicar essa parte
 
     double razaoParaPontos(double razao) { return limitar(SCORE_REFERENCIA + (razao - 1.0) * 100.0, 0.0, 100.0); }
 
@@ -54,7 +53,7 @@ Animal::Animal(std::string id, char s, double p)
 }
 
 // inicializador overload
-//o construtor e automaticamente selecionado pela quantidade de params
+//o construtor e automaticamente selecionado pela quantidade de parametros 
 //para animais comprados, promovidos, importados
 Animal::Animal(std::string id, char s, double p, int iM, int qtdF,
                int qtdV, std::string *filhosIniciais)
@@ -408,9 +407,6 @@ bool Animal::carregarBase(std::ifstream &in)
 
 }
 
-    //parte rhuan(integração com sanidade)
-
-    //destrutor já la em cima
 
     HistoricoSanitario& Animal::getHistorico(){
         if (historico == nullptr) historico = new HistoricoSanitario();
