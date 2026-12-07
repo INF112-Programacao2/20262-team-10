@@ -2,13 +2,11 @@
 #define PARSERPLANILHA_HPP
 
 #include <iosfwd>
-#include <sstream>
 #include <string>
 
 //classe para evitar dependência circular
 class Farm;
 class Animal;
-class SnapshotAncestral;
 
 // Totais lidos por uma importacao em lote
 struct ResumoImportacao {
@@ -17,50 +15,21 @@ struct ResumoImportacao {
     int ancestrais = 0; // registros lidos (linhas ANCESTRAL + os anexados no fim de linhas ANIMAL)
 };
 
-// Le arquivos de importacao (.txt ou CSV) 
+// Importa lotes (.txt ou CSV) para a fazenda. So metodos estaticos: nao guarda estado entre importacoes
 class ParserPlanilha {
-    private:
-        Farm& fazenda; // referencia para não sobrecarregar o parser com posse da fazenda
-        std::istringstream entrada; //linha atual reaproveitada a cada linha, nao cria stream por linha
-        int numLinha;
-        ResumoImportacao resumo;
-        explicit ParserPlanilha(Farm& f); //so metodos estaticos criam um parser
-        //leitura
-        void lerFluxo(std::istream& fonte);
-        void processarLinha(std::string& texto);
-        void lerArea();
-        void lerAncestral();
-        void lerAnimal();
-        void esperarFimDaLinha();
-        bool hamaiscampos();
-        // acestrais anexados tem que voltar por referencia 
-        void lerGenealogia(Animal& animal, SnapshotAncestral& snapPai, SnapshotAncestral& snapMae);
-        void lerSnapshot(SnapshotAncestral& destino, const char* campo);
-        void conferirAncestralAnexado(const SnapshotAncestral& snap, const std::string& idEsperado, const char* campo) const;
-        // volta de animal (retorna o animal do new)
-        Animal* criarAnimal(const std::string& tipo,const std::string& idToken);
-        Animal* criarVaca(const std::string& idToken);
-        Animal* criarTouro(const std::string& idToken);
-        Animal* criarBoicorte(const std::string& idToken);
-        Animal* criarBezerro(const std::string& idToken);
-        //leitura volta na referencia
-        void ler(std::string& destino, const char* campo);
-        void ler(double& destino, const char* campo);
-        void ler(int& destino, const char* campo);
-        void ler(char& destino, const char* campo);
-        void lerPesoEidade(double& peso, int& idade);
-        std::string resolverId(const std::string& tipo,const std::string& idToken);
-        [[noreturn]] void erro(const std::string& motivo) const;
-        [[noreturn]] void erroCampo(const char* campo) const;
     public:
-        static ResumoImportacao importar(const  std::string& caminho, Farm& fazenda);
-        static ResumoImportacao importar(std::istream& fonte, Farm& fazenda);
+        ParserPlanilha() = delete;
+        // le o lote no formato .txt (AREA / ANCESTRAL / ANIMAL), venha de arquivo ou da memoria
+        static ResumoImportacao importarLote(std::istream& fonte, Farm& fazenda);
+        // abre o arquivo; se for CSV converte na memoria (sem gravar .txt no disco) e importa
+        static ResumoImportacao importarArquivo(const std::string& caminho, Farm& fazenda);
+        // monta o animal com os campos do tipo (volta o animal do new; quem chama vira dono)
+        static Animal* construirAnimal(const std::string& tipo, const std::string& id, std::istream& campos, int numLinha);
+        // converte o CSV (separador , ; ou TAB) para o texto do lote; lanca excecao na 1a linha com erro
         static ResumoImportacao converterCsv(std::istream& csv, std::ostream& txt);
-        //Le o CSV inteiro e so grava o .txt se nao houver erro(nunca deixa pela metade)
-        static ResumoImportacao converterCsv(const std::string& caminhoCsv, const std::string& caminhoTxt);
-        //converte na memoria (sem criar arquivo) e importa pra fazenda
-        static ResumoImportacao importarCsv(const std::string& caminhoCsv, Farm& fazenda);
+        // extensao .csv sem diferenciar maiusculas
+        static bool ehArquivoCsv(const std::string& caminho);
 };
 
 
-#endif 
+#endif

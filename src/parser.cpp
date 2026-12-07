@@ -10,334 +10,206 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <iostream>
+#include <sstream>
 #include <stdexcept>
 
 namespace {
     const double CONSUMO_LEITE_PADRAO = 4.0;
     const double GANHO_PESO_PADRAO = 0.7;
     const int IDADE_DESMAME_MINIMA = 7;
-    const double SCORE_MAXIMO = 100.0;
 
-    bool idComSublinhado(const std::string& id) {
-        return id != "_" && id.find('_') != std::string::npos;
+    // o .txt separa campos por espaco, entao nomes com espaco chegam com '_': "Pasto_Sul" -> "Pasto Sul"
+    std::string sublinhadoParaEspaco(std::string texto) {
+        std::replace(texto.begin(), texto.end(), '_', ' ');
+        return texto;
     }
 }
-ParserPlanilha::ParserPlanilha(Farm& f) : fazenda(f), numLinha(0) {}
-//Entrada Publica
-ResumoImportacao ParserPlanilha::importar(const std::string& caminho, Farm& fazenda) {
+
+// ---------------------------------------------------------------------------------
+// importacao do lote no formato .txt (AREA / ANCESTRAL / ANIMAL)
+// ---------------------------------------------------------------------------------
+
+// monta o animal com os campos especificos do tipo (o COMPRAR do modo headless tambem usa)
+Animal* ParserPlanilha::construirAnimal(const std::string& tipo, const std::string& id,
+                                        std::istream& campos, int numLinha) {
+    Animal* novoAnimal = nullptr;
+
+    if (tipo == "vaca") {
+        double peso, litros;
+        int idade, lact;
+        if (!(campos >> peso >> idade >> lact >> litros)) {
+            throw std::runtime_error("Dados invalidos para vaca na linha " + std::to_string(numLinha));
+        }
+        Vaca* v = new Vaca(id, peso, idade, 0, 0);
+        if (lact != 0) {
+            v->setEmLactacao(true);
+            v->setProducaoLeiteDia(litros);
+        } else {
+            v->setEmLactacao(false);
+        }
+        novoAnimal = v;
+    }
+    else if (tipo == "touro") {
+        double peso, dose;
+        int idade;
+        if (!(campos >> peso >> idade >> dose)) {
+            throw std::runtime_error("Dados invalidos para touro na linha " + std::to_string(numLinha));
+        }
+        novoAnimal = new Touro(id, peso, idade, 0, 0, nullptr, dose);
+    }
+    else if (tipo == "boicorte") {
+        double peso, rendimento;
+        int idade, eng;
+        if (!(campos >> peso >> idade >> eng >> rendimento)) {
+            throw std::runtime_error("Dados invalidos para boicorte na linha " + std::to_string(numLinha));
+        }
+        Boicorte* b = new Boicorte(id, peso, idade, 0, 0);
+        b->setFaseEngorda(eng != 0);
+        b->setrendimentoCarcaca(rendimento);
+        novoAnimal = b;
+    }
+    else if (tipo == "bezerro") {
+        char sexo;
+        double peso;
+        int idade, desm;
+        if (!(campos >> sexo >> peso >> idade >> desm)) {
+            throw std::runtime_error("Dados invalidos para bezerro na linha " + std::to_string(numLinha));
+        }
+        char sexoFmt = static_cast<char>(std::toupper(static_cast<unsigned char>(sexo)));
+        bool desmamado = (desm != 0);
+        double consumoLeite = desmamado ? 0.0 : CONSUMO_LEITE_PADRAO;
+        int idadeDesmame = desmamado ? (idade >= IDADE_DESMAME_MINIMA ? idade : IDADE_DESMAME_MINIMA) : 0;
+        novoAnimal = new Bezerro(id, sexoFmt, peso, idade, 0, 0, nullptr, consumoLeite, GANHO_PESO_PADRAO, idadeDesmame, desmamado);
+    }
+    else {
+        throw std::runtime_error("Tipo de animal desconhecido na linha " + std::to_string(numLinha));
+    }
+
+    return novoAnimal;
+}
+
+// le o lote linha a linha (arquivo ou memoria): reaproveita areas existentes e recalcula os scores no fim
+ResumoImportacao ParserPlanilha::importarLote(std::istream& fonte, Farm& fazenda) {
+    ResumoImportacao resumo;
+    std::string linha;
+    int linhaAtual = 0;
+
+    while (std::getline(fonte, linha)) {
+        linhaAtual++;
+        if (!linha.empty() && linha[linha.size() - 1] == '\r') {
+            linha.erase(linha.size() - 1);
+        }
+        if (linha.empty() || linha[0] == '#') {
+            continue;
+        }
+
+        std::istringstream iss(linha);
+        std::string comando;
+        if (!(iss >> comando)) {
+            continue;
+        }
+
+        if (comando == "ANCESTRAL") {
+            SnapshotAncestral snap;
+            if (!snap.ler(iss)) {
+                throw std::runtime_error("Dados invalidos para ancestral na linha " + std::to_string(linhaAtual));
+            }
+            fazenda.registrarOuAtualizarAncestral(snap);
+            resumo.ancestrais++;
+        }
+        else if (comando == "AREA") {
+            std::string nomeArea, estadoPasto;
+            double hectares;
+            if (!(iss >> nomeArea >> estadoPasto >> hectares)) {
+                throw std::runtime_error("Erro de formato na linha " + std::to_string(linhaAtual));
+            }
+            // nome e estado voltam com espaco, igual a fazenda salva (evita "Pasto_Sul" duplicar "Pasto Sul")
+            nomeArea = sublinhadoParaEspaco(nomeArea);
+            estadoPasto = sublinhadoParaEspaco(estadoPasto);
+
+            if (fazenda.buscarArea(nomeArea) == nullptr) {
+                Area* novaArea = new Area(nomeArea, estadoPasto, hectares);
+                try {
+                    fazenda.adicionarArea(novaArea, true);
+                    resumo.areas++;
+                } catch (...) {
+                    delete novaArea;
+                    throw;
+                }
+            }
+        }
+        else if (comando == "ANIMAL") {
+            std::string nomeArea, tipo, idToken;
+            if (!(iss >> nomeArea >> tipo >> idToken)) {
+                throw std::runtime_error("Erro de formato na linha " + std::to_string(linhaAtual));
+            }
+            nomeArea = sublinhadoParaEspaco(nomeArea);
+
+            std::string id = (idToken == "AUTO") ? fazenda.gerarProximoId(tipo) : idToken;
+            Animal* novoAnimal = nullptr;
+
+            try {
+                novoAnimal = construirAnimal(tipo, id, iss, linhaAtual);
+
+                std::string idPai, idMae;
+                if (iss >> idPai >> idMae) {
+                    if (idPai != "_") {
+                        novoAnimal->setIdPai(idPai);
+                    }
+                    if (idMae != "_") {
+                        novoAnimal->setIdMae(idMae);
+                    }
+                    SnapshotAncestral snapPai;
+                    SnapshotAncestral snapMae;
+                    if (snapPai.ler(iss)) {
+                        fazenda.registrarOuAtualizarAncestral(snapPai);
+                        resumo.ancestrais++;
+                    }
+                    if (snapMae.ler(iss)) {
+                        fazenda.registrarOuAtualizarAncestral(snapMae);
+                        resumo.ancestrais++;
+                    }
+                }
+
+                fazenda.adicionarAnimalNaArea(nomeArea, novoAnimal, true);
+                resumo.animais++;
+            } catch (...) {
+                delete novoAnimal;
+                throw;
+            }
+        }
+    }
+
+    std::cout << "Recalculando scores geneticos..." << std::flush;
+    fazenda.recalcularScoresGeneticos();
+    std::cout << " Concluido!\n";
+    std::cout << "Importacao concluida! Areas criadas: " << resumo.areas
+              << " | Animais importados: " << resumo.animais << "\n";
+    return resumo;
+}
+
+// abre o arquivo; se for CSV converte na memoria (nenhum .txt e gravado no disco) e importa
+ResumoImportacao ParserPlanilha::importarArquivo(const std::string& caminho, Farm& fazenda) {
     std::ifstream arquivo(caminho);
-    if (!arquivo.is_open()){
+    if (!arquivo.is_open()) {
         throw std::runtime_error("Nao foi possivel abrir o arquivo: " + caminho);
     }
-    return importar(arquivo, fazenda); //ifstream é istream
+    std::cout << "Importando arquivo '" << caminho << "', aguarde...\n" << std::flush;
+
+    if (!ehArquivoCsv(caminho)) {
+        return importarLote(arquivo, fazenda);
+    }
+    std::ostringstream convertido; // CSV inteiro convertido antes de tocar na fazenda
+    ResumoImportacao lido = converterCsv(arquivo, convertido);
+    std::cout << "CSV convertido na memoria (" << lido.areas << " areas, " << lido.animais << " animais)\n";
+    std::istringstream fonte(convertido.str());
+    return importarLote(fonte, fazenda);
 }
 
-ResumoImportacao ParserPlanilha::importar(std::istream& fonte, Farm& fazenda) {
-    ParserPlanilha parser(fazenda);
-    parser.lerFluxo(fonte);
-    return parser.resumo;
-}
-
-// leitura linha a linha
-void ParserPlanilha::lerFluxo(std::istream& fonte){
-    std::string texto;
-    while (std::getline(fonte, texto)){
-        numLinha++;
-        try {
-            processarLinha(texto);
-        } catch (const std::exception& e){
-            // erro sai com numero da linha para saber onde corrigir
-            throw std::runtime_error("Linha " + std::to_string(numLinha) + ": " + e.what());
-        }
-    }
-}
-
-void ParserPlanilha::processarLinha(std::string& texto){
-    if(!texto.empty() && texto.back() == '\r'){
-        texto.pop_back();
-    }
-    if (texto.empty() || texto[0] == '#'){
-        return; // ignora linhas vazias ou comentários
-    }
-    entrada.clear();
-    entrada.str(texto);
-    std::string comando;
-    if(!(entrada >> comando)){
-        return;
-    }
-    if (comando == "AREA"){
-        lerArea();
-    } else if (comando == "ANCESTRAL"){
-        lerAncestral();
-    } else if (comando == "ANIMAL"){
-        lerAnimal();
-    } else {
-        erro("comando desconhecido '" + comando + "' (use AREA, ANCESTRAL ou ANIMAL)");
-    }
-}
-
-void ParserPlanilha::lerArea(){
-    std::string nome, estadoPasto;
-    double hectares = 0.0;
-    ler(nome, "nome da area");
-    ler(estadoPasto, "estado do pasto");
-    ler(hectares, "hectares");
-    esperarFimDaLinha();
-    std::replace(estadoPasto.begin(), estadoPasto.end(), '_', ' '); // substitui '_' por espaço
-    Area* novaArea = new Area(nome, estadoPasto, hectares);
-    try{
-        fazenda.adicionarArea(novaArea, true);
-    } catch (...) {
-        delete novaArea;
-        throw;
-    }
-    resumo.areas++;
-}
-void ParserPlanilha::lerAncestral() {
-    SnapshotAncestral snap;
-    lerSnapshot(snap, "ancestral");
-    esperarFimDaLinha();
-    fazenda.registrarOuAtualizarAncestral(snap);
-    resumo.ancestrais++;
-}
-void ParserPlanilha::lerAnimal() {
-    std::string nomeArea, tipo, idToken;
-    ler(nomeArea, "area");
-    ler(tipo, "tipo");
-    ler(idToken, "id");
-    if (fazenda.buscarArea(nomeArea) == nullptr) {
-        erro("a area '" + nomeArea + "' nao existe (declare uma linha AREA antes)");
-    }
-    if (idComSublinhado(idToken)) {
-        erro("o id '" + idToken + "' nao pode conter '_' (use letras e numeros, ex: VC001)");
-    }
-    SnapshotAncestral snapPai, snapMae; // nao registrado se a linha nao trouxer ancestrais
-    Animal* novo = criarAnimal(tipo, idToken); // se lançar erro, nn alocou nd
-    try {
-        lerGenealogia(*novo, snapPai, snapMae);
-        esperarFimDaLinha();
-        fazenda.adicionarAnimalNaArea(nomeArea, novo, true); // a area passa a ser a dona do animal
-    } catch (...) {
-        delete novo;
-        throw;
-    }
-    resumo.animais++;
-    // so depois de o animal entrar na fazenda: uma linha com erro nao deixa ancestrais soltos na tabela
-    if (snapPai.get_Registrado()) {
-        fazenda.registrarOuAtualizarAncestral(snapPai);
-        resumo.ancestrais++;
-    }
-    if (snapMae.get_Registrado()) {
-        fazenda.registrarOuAtualizarAncestral(snapMae);
-        resumo.ancestrais++;
-    }
-}
-// ---------- genealogia ----------
-
-void ParserPlanilha::lerGenealogia(Animal& animal, SnapshotAncestral& snapPai, SnapshotAncestral& snapMae) {
-    if (!hamaiscampos()) {
-        return; // linha sem genealogia
-    }
-    std::string idPai, idMae;
-    ler(idPai, "idPai");
-    ler(idMae, "idMae");
-    if (idComSublinhado(idPai) || idComSublinhado(idMae)) {
-        erro("idPai/idMae nao podem conter '_' (use '_' sozinho para 'desconhecido')");
-    }
-    const std::string idProprio = animal.getId();
-    if (idPai == idProprio || idMae == idProprio) {
-        erro("o animal '" + idProprio + "' nao pode ser pai ou mae de si mesmo");
-    }
-    if (idPai != "_") {
-        animal.setIdPai(idPai);
-    }
-    if (idMae != "_") {
-        animal.setIdMae(idMae);
-    }
-    // ancestrais anexados (opcionais): a posicao manda, o primeiro do pai e o segundo da mae
-    if (hamaiscampos()) {
-        lerSnapshot(snapPai, "ancestral do pai");
-        conferirAncestralAnexado(snapPai, idPai, "pai");
-    }
-    if (hamaiscampos()) {
-        lerSnapshot(snapMae, "ancestral da mae");
-        conferirAncestralAnexado(snapMae, idMae, "mae");
-    }
-}
-// le o registro direto para a referencia recebida e valida o conteudo
-void ParserPlanilha::lerSnapshot(SnapshotAncestral& destino, const char* campo) {
-    if (!destino.ler(entrada)) {
-        erroCampo(campo);
-    }
-
-    const std::string id = destino.get_id();
-    if (id.empty()) {
-        erro(std::string("o ") + campo + " precisa ter um id");
-    }
-    if (id.find(' ') != std::string::npos || destino.getIdPai().find(' ') != std::string::npos
-        || destino.getIdMae().find(' ') != std::string::npos) {
-        erro("ids de ancestrais nao podem conter '_' (em '" + id + "' ou nos pais dele)");
-    }
-    const char sexo = destino.get_Sexo();
-    if (sexo != 'M' && sexo != 'F' && sexo != ' ') {
-        erro("o sexo do ancestral '" + id + "' deve ser M, F ou _");
-    }
-    if (destino.get_UltimoPeso() < 0.0) {
-        erro("o peso do ancestral '" + id + "' nao pode ser negativo");
-    }
-    if (destino.getUltimaIdadeMeses() < 0) {
-        erro("a idade do ancestral '" + id + "' nao pode ser negativa");
-    }
-    if (destino.get_ScoreBase() < 0.0 || destino.get_ScoreBase() > SCORE_MAXIMO) {
-        erro("o score do ancestral '" + id + "' deve estar entre 0 e 100");
-    }
-    if (destino.getIdPai() == id || destino.getIdMae() == id) {
-        erro("o ancestral '" + id + "' nao pode ser pai ou mae de si mesmo");
-    }
-}
-void ParserPlanilha::conferirAncestralAnexado(const SnapshotAncestral& snap, const std::string& idEsperado,
-                                              const char* campo) const {
-    if (idEsperado == "_") {
-        erro(std::string("ha um ancestral anexado, mas o id do ") + campo + " e '_'");
-    }
-    if (snap.get_id() != idEsperado) {
-        erro("o ancestral anexado '" + snap.get_id() + "' nao e o " + campo + " '" + idEsperado + "'");
-    }
-}
-
-// sobrou campo no fim da linha? normalmente e arquivo no formato antigo ou coluna fora do lugar
-void ParserPlanilha::esperarFimDaLinha() {
-    std::string sobra;
-    if (entrada >> sobra) {
-        erro("campo inesperado '" + sobra + "' no fim da linha (formato desatualizado ou coluna a mais?)");
-    }
-}
-
-// espia o proximo caractere
-bool ParserPlanilha::hamaiscampos() {
-    entrada >> std::ws;
-    return entrada.peek() != std::char_traits<char>::eof();
-}
-
-// ---------- fabricas de animais ----------
-
-Animal* ParserPlanilha::criarAnimal(const std::string& tipo, const std::string& idToken) {
-    if (tipo == "vaca") return criarVaca(idToken);
-    if (tipo == "touro") return criarTouro(idToken);
-    if (tipo == "boicorte") return criarBoicorte(idToken);
-    if (tipo == "bezerro") return criarBezerro(idToken);
-    erro("tipo de animal desconhecido '" + tipo + "' (use vaca, touro, boicorte ou bezerro)");
-}
-
-// em todas: primeiro le e valida os campos, so depois resolve o id (consome o proximo id)
-Animal* ParserPlanilha::criarVaca(const std::string& idToken) {
-    double peso = 0.0, litros = 0.0;
-    int idade = 0, lactando = 0;
-    lerPesoEidade(peso, idade);
-    ler(lactando, "lactacao");
-    ler(litros, "litros de leite");
-    if (litros < 0.0) {
-        erro("os litros de leite nao podem ser negativos");
-    }
-
-    Vaca* vaca = new Vaca(resolverId("vaca", idToken), peso, idade, 0, 0);
-    try {
-        vaca->setEmLactacao(lactando != 0);
-        if (lactando != 0) {
-            vaca->setProducaoLeiteDia(litros);
-        }
-    } catch (...) {
-        delete vaca;
-        throw;
-    }
-    return vaca;
-}
-
-Animal* ParserPlanilha::criarTouro(const std::string& idToken) {
-    double peso = 0.0, valorDose = 0.0;
-    int idade = 0;
-    lerPesoEidade(peso, idade);
-    ler(valorDose, "valor da dose");
-
-    return new Touro(resolverId("touro", idToken), peso, idade, 0, 0, nullptr, valorDose);
-}
-
-Animal* ParserPlanilha::criarBoicorte(const std::string& idToken) {
-    double peso = 0.0, rendimento = 0.0;
-    int idade = 0, engorda = 0;
-    lerPesoEidade(peso, idade);
-    ler(engorda, "fase de engorda");
-    ler(rendimento, "rendimento de carcaca");
-
-    Boicorte* boi = new Boicorte(resolverId("boicorte", idToken), peso, idade, 0, 0);
-    try {
-        boi->setFaseEngorda(engorda != 0);
-        boi->setrendimentoCarcaca(rendimento);
-    } catch (...) {
-        delete boi;
-        throw;
-    }
-    return boi;
-}
-
-Animal* ParserPlanilha::criarBezerro(const std::string& idToken) {
-    char sexo = ' ';
-    double peso = 0.0;
-    int idade = 0, desmamado = 0;
-    ler(sexo, "sexo");
-    lerPesoEidade(peso, idade);
-    ler(desmamado, "desmamado");
-    sexo = static_cast<char>(std::toupper(static_cast<unsigned char>(sexo)));
-    if (sexo != 'M' && sexo != 'F') {
-        erro("o sexo do bezerro deve ser M ou F");
-    }
-    // mesma regra de Bezerro::realizarDesmame: so desmama a partir dos 7 meses
-    bool jaDesmamou = (desmamado != 0);
-    if (jaDesmamou && idade < IDADE_DESMAME_MINIMA) {
-        erro("um bezerro com menos de 7 meses nao pode estar desmamado");
-    }
-    double consumoLeite = jaDesmamou ? 0.0 : CONSUMO_LEITE_PADRAO;
-    int idadeDesmame = jaDesmamou ? idade : 0;
-
-    return new Bezerro(resolverId("bezerro", idToken), sexo, peso, idade, 0, 0, nullptr,
-                       consumoLeite, GANHO_PESO_PADRAO, idadeDesmame, jaDesmamou);
-}
-//  leitura de campos 
-
-void ParserPlanilha::ler(std::string& destino, const char* campo) {
-    if (!(entrada >> destino)) erroCampo(campo);
-}
-void ParserPlanilha::ler(double& destino, const char* campo) {
-    if (!(entrada >> destino)) erroCampo(campo);
-}
-void ParserPlanilha::ler(int& destino, const char* campo) {
-    if (!(entrada >> destino)) erroCampo(campo);
-}
-void ParserPlanilha::ler(char& destino, const char* campo) {
-    if (!(entrada >> destino)) erroCampo(campo);
-}
-void ParserPlanilha::lerPesoEidade(double& peso, int& idade) {
-    ler(peso, "peso");
-    ler(idade, "idade");
-    if (peso <= 0.0) {
-        erro("o peso deve ser maior que zero");
-    }
-    if (idade < 0) {
-        erro("a idade nao pode ser negativa");
-    }
-}
-std::string ParserPlanilha::resolverId(const std::string& tipo, const std::string& idToken) {
-    return (idToken == "AUTO") ? fazenda.gerarProximoId(tipo) : idToken;
-}
-
-void ParserPlanilha::erro(const std::string& motivo) const {
-    throw std::runtime_error(motivo);
-}
-void ParserPlanilha::erroCampo(const char* campo) const {
-    erro(std::string("valor ausente ou invalido no campo '") + campo + "'");
-}
-
-// conversao de CSV para TXT (para importar) - nao cria arquivo se houver erro
+// ---------------------------------------------------------------------------------
+// conversao de CSV para o texto do lote (tudo na memoria, nenhum arquivo e criado)
+// ---------------------------------------------------------------------------------
 namespace {
     const char BOM_UTF8[] = "\xEF\xBB\xBF"; // o Excel grava isso no comeco do CSV "UTF-8"
     [[noreturn]] void erroCsv(int numLinha, const std::string& motivo) {
@@ -418,15 +290,29 @@ namespace {
         }
         return false;
     }
-    // "80,5" -> verdadeiro (so vale quando a virgula nao e o separador)
+    // "80,5" e "1.200,50" -> verdadeiro (so vale quando a virgula nao e o separador)
+    // ponto so e aceito antes da virgula, como separador de milhar (grupos de 3 digitos)
     bool pareceNumeroComVirgula(const std::string& texto) {
         int virgulas = 0, digitos = 0;
+        int digitosNoGrupo = 0; // digitos desde o ultimo ponto de milhar
+        bool viuPonto = false;
         for (std::string::size_type i = 0; i < texto.size(); ++i) {
             const char c = texto[i];
             if (c == ',') {
+                if (viuPonto && digitosNoGrupo != 3) {
+                    return false;
+                }
                 virgulas++;
+            } else if (c == '.') {
+                // "1.200": precisa de digito antes, grupo anterior completo e nada de ponto depois da virgula
+                if (virgulas > 0 || digitosNoGrupo == 0 || (viuPonto && digitosNoGrupo != 3)) {
+                    return false;
+                }
+                viuPonto = true;
+                digitosNoGrupo = 0;
             } else if (std::isdigit(static_cast<unsigned char>(c))) {
                 digitos++;
+                digitosNoGrupo++;
             } else if (!((c == '-' || c == '+') && i == 0)) {
                 return false;
             }
@@ -434,8 +320,10 @@ namespace {
         return virgulas == 1 && digitos >= 1;
     }
     // o .txt separa campos por espaco, entao a celula nao pode ter espaco: "Pasto Sul" -> "Pasto_Sul"
+    // "1.200,50" -> "1200.50" (sem virgula, "1.200" fica como esta: pode ser 1,2 ou 1200)
     void normalizarCelula(std::string& celula, char sep) {
         if (sep != ',' && pareceNumeroComVirgula(celula)) {
+            celula.erase(std::remove(celula.begin(), celula.end(), '.'), celula.end());
             std::replace(celula.begin(), celula.end(), ',', '.');
         }
         std::replace(celula.begin(), celula.end(), ' ', '_');
@@ -450,6 +338,20 @@ namespace {
             return 8; // campos especificos do tipo
         }
         return 0;
+    }
+    // colunas de ANIMAL que podem ficar vazias no Excel e valem 0 (ex.: litros de vaca seca)
+    // indice conta o comando: 0 ANIMAL, 1 area, 2 tipo, 3 id, 4.. campos do tipo
+    bool colunaVaziaValeZero(const std::string& tipo, int indice) {
+        if (tipo == "vaca") {
+            return indice == 6 || indice == 7; // lact, litros
+        }
+        if (tipo == "boicorte") {
+            return indice == 6; // fase de engorda
+        }
+        if (tipo == "bezerro") {
+            return indice == 7; // desmamado
+        }
+        return false;
     }
     // Celula vazia no fim da linha some (o Excel completa as linhas com virgulas), mas um registro de ancestral tem sempre 8 campos: se a linha parou depois do score, completa idPai/idMae com '_'.
     int quantosUnderscoresFaltam(const std::string& comando, int fixas, int ultimo) {
@@ -479,7 +381,7 @@ namespace {
     // Converte UMA linha de dados do CSV. 'comando' sai vazio quando a linha for o cabecalho.
     std::string converterLinha(const std::string& linha, char sep, int numLinha,
                                bool primeiraDeDados, std::string& comando) {
-        std::string saida, celula;
+        std::string saida, celula, tipoAnimal;
         std::string::size_type pos = 0;
         int indice = 0, ultimo = 0, vazias = 0, fixas = 0;
         bool haMais = true;
@@ -499,10 +401,14 @@ namespace {
             } else {
                 if (indice == 2 && comando == "ANIMAL") {
                     celula = minuscula(celula);
+                    tipoAnimal = celula;
                     fixas = celulasFixasAnimal(celula);
                     if (fixas == 0) {
                         erroCsv(numLinha, "tipo de animal desconhecido '" + celula + "' (use vaca, touro, boicorte ou bezerro)");
                     }
+                }
+                if (celula.empty() && comando == "ANIMAL" && colunaVaziaValeZero(tipoAnimal, indice)) {
+                    celula = "0"; // campo numerico obrigatorio no .txt: vazio viraria '_' e quebraria a leitura
                 }
                 if (celula.empty()) {
                     vazias++; // so vira '_' se aparecer algo preenchido depois
@@ -566,35 +472,11 @@ ResumoImportacao ParserPlanilha::converterCsv(std::istream& csv, std::ostream& t
     }
     return resumo;
 }
-ResumoImportacao ParserPlanilha::converterCsv(const std::string& caminhoCsv, const std::string& caminhoTxt) {
-    if (caminhoCsv == caminhoTxt) {
-        throw std::runtime_error("O arquivo de saida nao pode ser o proprio CSV: " + caminhoCsv);
+// ".csv", ".CSV", ".Csv"... a extensao nao diferencia maiusculas
+bool ParserPlanilha::ehArquivoCsv(const std::string& caminho) {
+    const std::string::size_type ponto = caminho.find_last_of('.');
+    if (ponto == std::string::npos) {
+        return false;
     }
-    std::ifstream arquivoCsv(caminhoCsv);
-    if (!arquivoCsv.is_open()) {
-        throw std::runtime_error("Nao foi possivel abrir o arquivo CSV: " + caminhoCsv);
-    }
-    std::ostringstream convertido; // so grava em disco se o CSV inteiro estiver correto
-    ResumoImportacao resumo = converterCsv(arquivoCsv, convertido);
-
-    std::ofstream arquivoTxt(caminhoTxt);
-    if (!arquivoTxt.is_open()) {
-        throw std::runtime_error("Nao foi possivel criar o arquivo: " + caminhoTxt);
-    }
-    arquivoTxt << convertido.str();
-    arquivoTxt.flush();
-    if (!arquivoTxt) {
-        throw std::runtime_error("Falha ao gravar o arquivo: " + caminhoTxt);
-    }
-    return resumo;
-}
-ResumoImportacao ParserPlanilha::importarCsv(const std::string& caminhoCsv, Farm& fazenda) {
-    std::ifstream arquivoCsv(caminhoCsv);
-    if (!arquivoCsv.is_open()) {
-        throw std::runtime_error("Nao foi possivel abrir o arquivo CSV: " + caminhoCsv);
-    }
-    std::ostringstream convertido;
-    converterCsv(arquivoCsv, convertido);
-    std::istringstream fonte(convertido.str());
-    return importar(fonte, fazenda);
+    return minuscula(caminho.substr(ponto)) == ".csv";
 }

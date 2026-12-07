@@ -8,7 +8,6 @@
 #include <string>
 #include <iomanip>
 #include <memory>
-#include <chrono>
 #include "farm.hpp"
 #include "user.hpp"
 #include "vaca.hpp"
@@ -288,176 +287,6 @@ Farm* menuMinhasFazendas(User* usuarioAtual) {
             pausarTela();
         }
     }
-}
-
-static Animal* construirAnimalImportado(const std::string& tipo, const std::string& id,
-                                        std::istringstream& iss, int linhaAtual) {
-    Animal* novoAnimal = nullptr;
-
-    if (tipo == "vaca") {
-        double peso, litros;
-        int idade, lact;
-        if (!(iss >> peso >> idade >> lact >> litros)) {
-            throw std::runtime_error("Dados invalidos para vaca na linha " + std::to_string(linhaAtual));
-        }
-        Vaca* v = new Vaca(id, peso, idade, 0, 0);
-        if (lact != 0) {
-            v->setEmLactacao(true);
-            v->setProducaoLeiteDia(litros);
-        } else {
-            v->setEmLactacao(false);
-        }
-        novoAnimal = v;
-    }
-    else if (tipo == "touro") {
-        double peso, dose;
-        int idade;
-        if (!(iss >> peso >> idade >> dose)) {
-            throw std::runtime_error("Dados invalidos para touro na linha " + std::to_string(linhaAtual));
-        }
-        novoAnimal = new Touro(id, peso, idade, 0, 0, nullptr, dose);
-    }
-    else if (tipo == "boicorte") {
-        double peso, rendimento;
-        int idade, eng;
-        if (!(iss >> peso >> idade >> eng >> rendimento)) {
-            throw std::runtime_error("Dados invalidos para boicorte na linha " + std::to_string(linhaAtual));
-        }
-        Boicorte* b = new Boicorte(id, peso, idade, 0, 0);
-        b->setFaseEngorda(eng != 0);
-        b->setrendimentoCarcaca(rendimento);
-        novoAnimal = b;
-    }
-    else if (tipo == "bezerro") {
-        char sexo;
-        double peso;
-        int idade, desm;
-        if (!(iss >> sexo >> peso >> idade >> desm)) {
-            throw std::runtime_error("Dados invalidos para bezerro na linha " + std::to_string(linhaAtual));
-        }
-        char sexoFmt = static_cast<char>(std::toupper(static_cast<unsigned char>(sexo)));
-        bool desmamado = (desm != 0);
-        double consumoLeite = desmamado ? 0.0 : 4.0;
-        int idadeDesmame = desmamado ? (idade >= 7 ? idade : 7) : 0;
-        novoAnimal = new Bezerro(id, sexoFmt, peso, idade, 0, 0, nullptr, consumoLeite, 0.7, idadeDesmame, desmamado);
-    }
-    else {
-        throw std::runtime_error("Tipo de animal desconhecido na linha " + std::to_string(linhaAtual));
-    }
-
-    return novoAnimal;
-}
-
-void importarArquivoEmLote(Farm* fazendaAtual, const std::string& caminhoArquivo) {
-    std::string caminhoTxt = caminhoArquivo;
-    //se for csv converte para txt
-    if(caminhoArquivo.size() > 4 && caminhoArquivo.substr(caminhoArquivo.size()-4)==".csv"){
-        caminhoTxt = caminhoArquivo.substr(0,caminhoArquivo.size()-4)+".txt";
-        ResumoImportacao r = ParserPlanilha::converterCsv(caminhoArquivo, caminhoTxt);
-        std::cout << "CSV convertido em '" << caminhoTxt << "' (" << r.areas << " areas, " << r.animais << " animais)\n";
-    }
-    std::ifstream arquivo(caminhoTxt);
-    if (!arquivo.is_open()) {
-        throw std::runtime_error("Nao foi possivel abrir o arquivo: " + caminhoTxt);
-    }
-
-    std::cout << "Importando arquivo '" << caminhoArquivo << "', aguarde...\n" << std::flush;
-
-    std::string linha;
-    int areasImportadas = 0;
-    int animaisImportados = 0;
-    int linhaAtual = 0;
-
-    while (std::getline(arquivo, linha)) {
-        linhaAtual++;
-        if (!linha.empty() && linha[linha.size() - 1] == '\r') {
-            linha.erase(linha.size() - 1);
-        }
-        if (linha.empty() || linha[0] == '#') {
-            continue;
-        }
-
-        std::istringstream iss(linha);
-        std::string comando;
-        if (!(iss >> comando)) {
-            continue;
-        }
-
-        if (comando == "ANCESTRAL") {
-            SnapshotAncestral snap;
-            if (!snap.ler(iss)) {
-                throw std::runtime_error("Dados invalidos para ancestral na linha " + std::to_string(linhaAtual));
-            }
-            fazendaAtual->registrarOuAtualizarAncestral(snap);
-        }
-        else if (comando == "AREA") {
-            std::string nomeArea, estadoPasto;
-            double hectares;
-            if (!(iss >> nomeArea >> estadoPasto >> hectares)) {
-                throw std::runtime_error("Erro de formato na linha " + std::to_string(linhaAtual));
-            }
-            for (size_t i = 0; i < estadoPasto.size(); i++) {
-                if (estadoPasto[i] == '_') {
-                    estadoPasto[i] = ' ';
-                }
-            }
-
-            if (fazendaAtual->buscarArea(nomeArea) == nullptr) {
-                Area* novaArea = new Area(nomeArea, estadoPasto, hectares);
-                try {
-                    fazendaAtual->adicionarArea(novaArea, true);
-                    areasImportadas++;
-                } catch (...) {
-                    delete novaArea;
-                    throw;
-                }
-            }
-        }
-        else if (comando == "ANIMAL") {
-            std::string nomeArea, tipo, idToken;
-            if (!(iss >> nomeArea >> tipo >> idToken)) {
-                throw std::runtime_error("Erro de formato na linha " + std::to_string(linhaAtual));
-            }
-
-            std::string id = (idToken == "AUTO") ? fazendaAtual->gerarProximoId(tipo) : idToken;
-            Animal* novoAnimal = nullptr;
-
-            try {
-                novoAnimal = construirAnimalImportado(tipo, id, iss, linhaAtual);
-
-                std::string idPai, idMae;
-                if (iss >> idPai >> idMae) {
-                    if (idPai != "_") {
-                        novoAnimal->setIdPai(idPai);
-                    }
-                    if (idMae != "_") {
-                        novoAnimal->setIdMae(idMae);
-                    }
-                    SnapshotAncestral snapPai;
-                    SnapshotAncestral snapMae;
-                    if (snapPai.ler(iss)) {
-                        fazendaAtual->registrarOuAtualizarAncestral(snapPai);
-                    }
-                    if (snapMae.ler(iss)) {
-                        fazendaAtual->registrarOuAtualizarAncestral(snapMae);
-                    }
-                }
-
-                fazendaAtual->adicionarAnimalNaArea(nomeArea, novoAnimal, true);
-                animaisImportados++;
-            } catch (...) {
-                delete novoAnimal;
-                throw;
-            }
-        }
-    }
-
-    arquivo.close();
-    std::cout << "Recalculando scores geneticos..." << std::flush;
-    fazendaAtual->recalcularScoresGeneticos();
-    std::cout << " Concluido!\n";
-    std::cout << "Importacao concluida! Areas criadas: " << areasImportadas
-              << " | Animais importados: " << animaisImportados << "\n";
 }
 
 void menuRelatorios(Farm* fazendaAtual) {
@@ -1400,7 +1229,6 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
     std::string linha;
     int numeroLinha = 0;
     bool gerouRelatorios = false;
-    std::filesystem::path arquivoTemporario;
 
     try {
         std::cout << "=== EXECUCAO HEADLESS ===\nArquivo de entrada: " << entradaPath << "\n\n";
@@ -1446,20 +1274,9 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
             } else {
                 if (!fazenda || !usuario) throw std::runtime_error("Informe LOGIN e FAZENDA antes dos comandos operacionais");
                 if (comando == "AREA" || comando == "ANIMAL" || comando == "ANCESTRAL") {
-                    // mantem exatamente o formato do importador
-                    std::ostringstream linhaImportacao;
-                    linhaImportacao << linha << '\n';
-                    const auto nonce = std::chrono::high_resolution_clock::now().time_since_epoch().count();
-                    arquivoTemporario = std::filesystem::temp_directory_path() /
-                        ("farmmanager_headless_" + std::to_string(nonce) + "_" + std::to_string(numeroLinha) + ".txt");
-                    {
-                        std::ofstream arq(arquivoTemporario);
-                        if (!arq) throw std::runtime_error("Nao foi possivel criar arquivo temporario de importacao");
-                        arq << linhaImportacao.str();
-                    }
-                    importarArquivoEmLote(fazenda.get(), arquivoTemporario.string());
-                    std::filesystem::remove(arquivoTemporario);
-                    arquivoTemporario.clear();
+                    // mantem exatamente o formato do importador, lendo a propria linha da memoria (sem arquivo temporario)
+                    std::istringstream linhaImportacao(linha);
+                    ParserPlanilha::importarLote(linhaImportacao, *fazenda);
                 } else if (comando == "TRANSFERIR") {
                     std::string id, destino;
                     if (!(iss >> id >> destino)) throw std::runtime_error("TRANSFERIR exige: TRANSFERIR <id> <area_destino>");
@@ -1473,7 +1290,7 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
                     std::string id = (idToken == "AUTO") ? fazenda->gerarProximoId(tipo) : idToken;
                     Animal* comprado = nullptr;
                     try {
-                        comprado = construirAnimalImportado(tipo, id, iss, numeroLinha);
+                        comprado = ParserPlanilha::construirAnimal(tipo, id, iss, numeroLinha);
                         fazenda->comprarAnimal(comprado, area, valorCompra);
                         comprado = nullptr; // a fazenda passa a ser dona
                         std::cout << "[OK] Compra registrada: " << id << " na area " << area
@@ -1561,10 +1378,6 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
         saida.close();
         return 0;
     } catch (const std::exception& e) {
-        if (!arquivoTemporario.empty()) {
-            std::error_code erroRemocao;
-            std::filesystem::remove(arquivoTemporario, erroRemocao);
-        }
         std::cout << "\n[ERRO] Linha " << numeroLinha << ": " << e.what() << "\n";
         std::cout.rdbuf(coutOriginal);
         saida.close();
@@ -1686,7 +1499,7 @@ int main(int argc, char* argv[]) {
         catch (const std::exception& e) { std::cerr << "Erro headless: " << e.what() << "\n"; return 1; }
     }
     if (argc > 2) {
-        std::cerr << "Uso: ./bin/main [arquivo_importacao.txt] | --headless entrada.txt saida.txt\n";
+        std::cerr << "Uso: ./bin/main [arquivo_importacao.txt|.csv] | --headless entrada.txt saida.txt\n";
         return 2;
     }
     bool sistemaOk = true;
@@ -1717,7 +1530,7 @@ int main(int argc, char* argv[]) {
 
             if (argc > 1 && !importouArquivoInicial) {
                 try {
-                    importarArquivoEmLote(fazendaAtual, argv[1]);
+                    ParserPlanilha::importarArquivo(argv[1], *fazendaAtual);
                     salvarFazendaComFeedback(fazendaAtual);
                 } catch (const std::exception& e) {
                     std::cerr << "Erro ao importar arquivo inicial: " << e.what() << "\n";
@@ -1736,7 +1549,7 @@ int main(int argc, char* argv[]) {
                 << "[3] Gerenciar Animais\n"
                 << "[4] Movimentacao e Reproducao\n"
                 << "[5] Cotacoes e Racoes\n"
-                << "[6] Importar Lote (.txt)\n"
+                << "[6] Importar Lote (.txt ou .csv)\n"
                 << "[7] Salvar Tudo Agora\n"
                 << "[8] Trocar de Fazenda\n"
                 << "[9] Avancar Tempo (Simulacao)\n"
@@ -1773,9 +1586,9 @@ int main(int argc, char* argv[]) {
                             break;
                         case 6: {
                             std::string caminhoArquivo;
-                            std::cout << "Caminho/nome do arquivo (.txt): ";
+                            std::cout << "Caminho/nome do arquivo (.txt ou .csv): ";
                             std::getline(std::cin >> std::ws, caminhoArquivo);
-                            importarArquivoEmLote(fazendaAtual, caminhoArquivo);
+                            ParserPlanilha::importarArquivo(caminhoArquivo, *fazendaAtual);
                             salvarFazendaComFeedback(fazendaAtual);
                             pausarTela();
                             break;
