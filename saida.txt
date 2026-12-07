@@ -15,7 +15,7 @@ Recalculando scores geneticos... Concluido!
 Importacao concluida! Areas criadas: 0 | Animais importados: 1
 
 Consultando a cotacao do dolar na API...
-Nao foi possivel consultar o dolar. Simulando sem reajuste da racao.
+Dolar hoje: R$ 5.6872
 
 =================== AVANCO DE TEMPO CONCLUIDO ===================
 Periodo simulado: dia 0 -> dia 30 (30 dias)
@@ -36,7 +36,11 @@ Sacas de Racao Recria:  0.00
 Custo total de racao:   R$ 2552.02
 
 --- DOLAR ---
-Cotacao do dolar indisponivel: custos simulados SEM ajuste cambial.
+Cotacao de referencia (cadastro): R$ 5.6872
+Cotacao atualizada (API):         R$ 5.6872 (+0.00%)
+Preco da racao reajustado em 0.00% (participacao do dolar: 100.00%)
+Efeito do dolar na racao no periodo: R$ 0.00 (custo sem reajuste: R$ 2552.02)
+Caixa final em US$: -327.51 | Resultado do periodo em US$: -327.51
 
 --- EVENTOS DO REBANHO ---
 Partos: 0 | Coberturas: 1 | Desmames: 1 | Promocoes: 0
