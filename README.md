@@ -190,6 +190,7 @@ O projeto foi construído sob restrições acadêmicas de POO em C++17 com foco 
 * **Marco Tulio**
   * Implementação base do `SnapshotAncestral` e participação na lógica do score genético.
   * Evolução final do relatório de *Break-Even*, integração dos gastos sanitários ao cálculo de gastos da `main` e módulo de certificado (`certificado.hpp`/`certificado.cpp`).
+  * Implementação do modo headless. 
 
 * **Elioenai**
   * Motor do tempo e parser de planilhas Excel/CSV (`parserplanilha.hpp`/`parser.cpp`) para conversão em dados legíveis pelo sistema.
