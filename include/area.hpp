@@ -8,6 +8,7 @@
 
 using std::string;
 
+// Contagem de animais por categoria em uma area
 struct ContagemRebanho {
     int vacas = 0;
     int touros = 0;
@@ -19,9 +20,10 @@ struct ContagemRebanho {
     }
 };
 
+// Representa um pasto/area da fazenda e o rebanho
 class Area {
     protected:
-        string nome; // nome da area, ex: pasto1, pasto2, curral
+        string nome; 
         string estadoPasto; // seco, ruim, intermediario, bom, muito bom
         double area; // em hectares
         int capacidadeMaxima;
@@ -35,10 +37,9 @@ class Area {
         Area(const Area&) = delete;
         Area& operator=(const Area&) = delete;
         virtual ~Area();
-        // Dentro de public na class Area:
 
-        // funcoes de calculo
         double calcularLotacaoArea() const;
+        // Fator de penalidade por superlotacao 
         virtual double calcularFatorSuperlotacao() const;
         // motor do tempo: roda uma vez por dia simulado. Devolve true se o pasto mudou de estado hoje
         bool atualizarDesgastePastoDia();
@@ -50,6 +51,7 @@ class Area {
         void escreverNoArquivo(std::ofstream& out, std::string idDono, std::string nomeFazenda);
         virtual void removerAnimal(string idAnimal);
         Animal* extrairAnimal(string idAnimal);
+        // Promove bezerros aptos e retorna quantos foram promovidos
         int promoverAnimal(bool confirmar = true);
         Animal* buscarAnimal(string id);
         double getGastoIndividual(string id, double precoLeite, SacaRacao** relatorioRacoes);

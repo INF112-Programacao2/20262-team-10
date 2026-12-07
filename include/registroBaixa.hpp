@@ -3,8 +3,10 @@
 
 #include <string>
 
+// Tipo de baixa: venda ou morte
 enum TipoBaixa { VENDA, MORTE };   //baixa     
 
+// Guarda os dados financeiros de uma venda ou morte.
 class RegistroBaixa {
     private:
         std::string idAnimal_;

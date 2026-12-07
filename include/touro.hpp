@@ -4,6 +4,7 @@
 #include "vaca.hpp"
 
 class Vaca;
+// Touro reprodutor, com estoque de doses e coberturas
 class Touro : public Animal{
 private:
     double valorDoseSemen;
@@ -33,8 +34,9 @@ public:
     std::string getTipo() const override;
     bool podeSerPromovido() const override;
     void imprimirFichaParcial()const override;
-    //metodos exclusivos
+    // Valor de mercado com base no merito genetico (PTA).
     double calcularValorVendaMercado(double precoArroba);
+    // Realiza a cobertura e atualiza o estoque de doses.
     bool cobrirFemea(Vaca* femea);
     void salvarEmArquivo() override;
     void escreverLinhaArquivo(std::ofstream& out) const override;

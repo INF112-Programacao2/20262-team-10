@@ -5,6 +5,7 @@
 
 class Touro;
 
+// Vaca leiteira, com producao de leite, lactacao e prenhez
 class Vaca : public Animal{
 private:
     double producaoLeiteDia;
@@ -16,7 +17,6 @@ public:
     //construtor animal adquirido
     Vaca(std::string id, double p, int iM, int qtdF, int qtdV, std::string* filhosIniciais = nullptr);
     //metodo bezerro promovido
-    //static Vaca* PromoverParaVaca(Animal *a); vou reconsiderar a implementação deste metodo 
     ~Vaca();
     //gets
     double getProducaoLeiteDia()const;
@@ -37,9 +37,10 @@ public:
     std::string getTipo() const override;
     bool podeSerPromovido() const override;
     void imprimirFichaParcial()const override;
-    //demais metodos
+    // Valida parentesco/idade e registra a cobertura
     bool emprenhar(Touro* macho);
     std::string getIdTouroPai() const;
+    // Registra o parto e retorna o ID do bezerro gerado
     std::string parir();
     void salvarEmArquivo() override;
     void escreverLinhaArquivo(std::ofstream& out) const override;

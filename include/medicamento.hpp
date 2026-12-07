@@ -12,6 +12,7 @@ enum CategoriaMedicamento {
     OUTRO
 };
 
+// Descreve um medicamento, seu custo e sua carencia
 class Medicamento {
     private:
         std::string nome_;

@@ -7,6 +7,7 @@
 #include "historico.hpp"
 #include "medicamento.hpp"
 
+// Classe base abstrata de todos os animais da fazenda.
 class Animal {
 protected:
     std::string _id, estadoSaude, temperamento;
@@ -93,7 +94,9 @@ public:
 
     // score genetico
     virtual void registrarPesagem(double novoPeso, int novaIdadeMeses);
+    // Calcula o score base (0 a 100) a partir de peso e idade
     double calcularScoreBase();
+    // Recalcula o score genetico considerando os ancestrais
     void recalcularScoreGenetico(int qtdAncestrais, double ajusteAncestrais);
     double getFatorPrecoGenetico() const;
     void copiarDadosGeneticosDe(const Animal& outro);
@@ -106,7 +109,6 @@ public:
     virtual std::string getTipo() const = 0;
     virtual bool podeSerPromovido() const = 0;
 
-    // demais metodos
     virtual void imprimirFichaParcial() const = 0;
 };
 

@@ -4,6 +4,7 @@
 #include <string>
 #include <iosfwd>
 
+// Copia leve dos dados de um animal para a tabela de ancestrais
 class SnapshotAncestral {
     private:
         bool registrado_;

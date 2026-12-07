@@ -2,6 +2,7 @@
 #define BOICORTE_HPP
 #include "animal.hpp"
 
+// Boi de corte, com rendimento de carcaca e meta de abate
 class Boicorte : public Animal{
 private:
     double rendimentoCarcaca;
@@ -30,7 +31,7 @@ public:
     std::string getTipo() const override;
     bool podeSerPromovido() const override;
     void imprimirFichaParcial()const override;
-    //metodos exclusivos
+    // Indica se o animal atingiu peso e rendimento para o abate.
     bool prontoAbate() const;
     void avancarUmDia(bool completouMes) override;
     bool obterRazaoProducao(double& razao) const override;

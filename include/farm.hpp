@@ -26,6 +26,7 @@ struct CenarioDolar {
 
 class AreaQuarentena;
 
+// Agrega areas, animais, ancestrais e o financeiro da fazenda
 class Farm{
     private:
         // identificadores
@@ -89,6 +90,7 @@ class Farm{
 
         // motor do tempo: avanca N dias na fazenda (caixa, consumo de racao, peso, idade, desgaste do pasto, carencia)
         static constexpr int MAX_DIAS_SIMULACAO = 1825; // 5 anos
+        // Avanca a simulacao por N dias (caixa, rebanho, pasto e carencia)
         void avancarDiaSimulacao(int dias, const CenarioDolar& dolar = CenarioDolar());
         int getDiaAtualSimulacao() const;
         double getSaldoCaixa() const;
@@ -99,8 +101,11 @@ class Farm{
         double calcularLucroGeralDiario();
         ConsumoRacao calcularConsumoRacaoDiarioFazenda();
         void emitirRelatorioBreakEvenEVendas();
+        // Registra a compra de um animal, debitando o caixa
         void comprarAnimal(Animal* animalComprado, const std::string& nomeArea, double valorCompra);
+        // Vende um animal, creditando o caixa e registrando a baixa
         double venderAnimal(std::string id, double precoNegociado = 0.0);
+        // Registra a morte de um animal e acumula o prejuizo
         void registrarMorte(std::string id);
         bool aplicarMedicamentoNoAnimal(const std::string& idAnimal, const Medicamento& med);
         double getGastoAcumuladoMedicamentos() const;
@@ -120,13 +125,17 @@ class Farm{
         bool transferirAnimalEntreAreas(std::string idAnimal, std::string nomeArea);
         bool transferirLoteDeAnimaisEntreAreas(std::string* ids, int qtdAnimais, std::string areaDestino);
         AreaQuarentena* buscarAreaQuarentena() const;
+        // Envia um animal para a quarentena pelo periodo informado
         bool enviarParaQuarentena(std::string motivo, std::string idAnimal, int dias);
+        // Libera um animal da quarentena e o devolve a area de origem
         bool liberarDaQuarentena(std::string idAnimal);
+        // Promove os bezerros aptos e retorna quantos foram promovidos
         int promoverAnimalGlobal(bool confirmar = true);
         std::string registrarNascimento(const std::string& idFemea, const std::string& nomeArea, char sexo, double peso, std::string id = "");
         void adicionarAnimalNaArea(const std::string& nomeArea, Animal* a, bool silencioso = false);
         std::string gerarProximoId(const std::string& tipo);
         void realizarCobertura(const std::string& idMacho, const std::string& idFemea);
+        // Recalcula o score genetico de todo o rebanho
         void recalcularScoresGeneticos();
         void recalcularValoresVenda();
         void listarTopAnimaisPorScore(int quantidade);

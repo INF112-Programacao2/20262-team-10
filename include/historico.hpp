@@ -6,6 +6,7 @@
 #include "registro.hpp"
 #include "medicamento.hpp"
 
+// Armazena e consulta os registros de medicamentos de um animal
 class HistoricoSanitario{
     private:
 
@@ -25,12 +26,14 @@ class HistoricoSanitario{
 
         ~HistoricoSanitario();
 
+        // Registra a aplicacao de um medicamento em um dia.
         bool registrarMedicamento(const Medicamento& medicamento, int dia);
 
         void avancarDia();
 
         bool emCarencia() const;
 
+        // Verifica intervalo entre doses e carencia antes de aplicar.
         bool podeAplicar(const Medicamento& medicamento, int dia) const;
 
         int contVacinas() const;
@@ -41,7 +44,6 @@ class HistoricoSanitario{
         void exibir() const;
 
         //getters
-
         int get_DiasCarenciaRestantes() const;
 
         double get_CustoTotal() const;

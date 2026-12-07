@@ -2,6 +2,7 @@
 #define BEZERRO_H
 #include "animal.hpp"
 
+// Bezerro, com aleitamento, desmame e crescimento
 class Bezerro : public Animal{
 protected:
     double consumoLeiteLitros;
@@ -34,11 +35,12 @@ public:
     std::string getTipo() const override;
     bool podeSerPromovido() const override;
     void imprimirFichaParcial()const override;
-    //metodos exclusivos
+    // Realiza o desmame quando a idade permite
     bool realizarDesmame();
     void registrarPesagem(double novoPeso, int novaIdadeMeses) override;
     void avancarUmDia(bool completouMes) override;
     bool atingiuIdadeAdulta() const;
+    // Recomenda vaca, touro ou boicorte ao completar a maturidade
     std::string recomendarDestinoMaturidade();
     void salvarEmArquivo() override;
     void escreverLinhaArquivo(std::ofstream& out) const override;

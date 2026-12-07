@@ -5,21 +5,22 @@
 #include <sstream>
 #include <string>
 
-//class declaration for evitar dependência circular(chamar varias vzs a mesma class)
-
+//classe para evitar dependência circular
 class Farm;
 class Animal;
 class SnapshotAncestral;
 
+// Totais lidos por uma importacao em lote
 struct ResumoImportacao {
     int areas = 0;
     int animais = 0;
     int ancestrais = 0; // registros lidos (linhas ANCESTRAL + os anexados no fim de linhas ANIMAL)
 };
 
+// Le arquivos de importacao (.txt ou CSV) 
 class ParserPlanilha {
     private:
-        Farm& fazenda; // referencia para nn sobrecarregar o parser com posse da fazenda
+        Farm& fazenda; // referencia para não sobrecarregar o parser com posse da fazenda
         std::istringstream entrada; //linha atual reaproveitada a cada linha, nao cria stream por linha
         int numLinha;
         ResumoImportacao resumo;
@@ -32,12 +33,11 @@ class ParserPlanilha {
         void lerAnimal();
         void esperarFimDaLinha();
         bool hamaiscampos();
-        //genealogia que trem doidimais da conta gente sô
-        // acestrais anexados tem q voltar por referencia ( nn pode trazer nada se nn houver nd a ser "trazido"? )
+        // acestrais anexados tem que voltar por referencia 
         void lerGenealogia(Animal& animal, SnapshotAncestral& snapPai, SnapshotAncestral& snapMae);
         void lerSnapshot(SnapshotAncestral& destino, const char* campo);
         void conferirAncestralAnexado(const SnapshotAncestral& snap, const std::string& idEsperado, const char* campo) const;
-        // volta de animal, porque? porque retorna o animal do new
+        // volta de animal (retorna o animal do new)
         Animal* criarAnimal(const std::string& tipo,const std::string& idToken);
         Animal* criarVaca(const std::string& idToken);
         Animal* criarTouro(const std::string& idToken);

@@ -8,6 +8,7 @@ class Farm;
 
 // gera o certificado de um animal vivo em .txt simples
 // arvore genealogica e lida da buscarAncestral na farm
+// Gera o certificado zootecnico de um animal em .txt.
 class GerenciadorCertificado {
     private:
         static std::string nomeDeArquivoSeguro(const std::string& id);

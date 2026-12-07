@@ -4,6 +4,7 @@
 #include <iostream>
 #include "sacaRacao.hpp"
 
+// Usuario do sistema, com credenciais e cotacoes de mercado
 class User {
     private:
         std::string idUsuario;
@@ -24,7 +25,7 @@ class User {
         User(const User&) = delete;
         User& operator=(const User&) = delete;
         ~User();
-        static std::string gerarHash(const std::string& senha); //gera o hash da senha>
+        static std::string gerarHash(const std::string& senha); //gera o hash da senha
         static bool autenticar(std::string login, std::string senha);
         void atualizarCotacaoDolar();
         void atualizarCotacaoArroba();

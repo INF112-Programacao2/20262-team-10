@@ -5,6 +5,7 @@
 
 #include <string>
 
+// Representa uma dose aplicada de um medicamento
 class RegistroSanitario{
     private:
 
