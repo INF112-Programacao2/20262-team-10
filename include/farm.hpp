@@ -105,6 +105,9 @@ class Farm{
         void carregarDesgastePasto();
         // configuracao e fichas da quarentena
         void salvarQuarentena() const;
+        // historico sanitario dos animais
+        void salvarHistoricos() const;
+        void carregarHistoricos();
         void carregarFichasQuarentena();
         void reconciliarQuarentena();
         void carregarFinanceiro();

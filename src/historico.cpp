@@ -1,6 +1,24 @@
 #include <iostream>
 #include "historico.hpp"
 
+
+static std::string codificarTextoHistorico(const std::string& texto){
+    if(texto.empty()) return "_";
+    std::string r = texto;
+    for(size_t i=0; i<r.size(); i++){
+        if(r[i] == ' ') r[i] = '_';
+    }
+    return r;
+}
+static std::string decodificarTextoHistorico(const std::string& texto){
+    if(texto == "_") return "";
+    std::string r = texto;
+    for(size_t i=0; i<r.size(); i++){
+        if(r[i] == '_') r[i] = ' ';
+    }
+    return r;
+}
+
 HistoricoSanitario::HistoricoSanitario(){
 
     capacidadeTotal_ = 5;
@@ -178,4 +196,40 @@ void HistoricoSanitario::exibir() const{
                   << " | carencia restante: " << registros_[i]->get_DiasCarenciaRestantes()
                  << " dia(s)" << std::endl;
     }
+}
+
+void HistoricoSanitario::escreverRegistros(std::ostream& out) const{
+    for(int i=0; i<quantidadeAtual_; i++){
+        const Medicamento& med = registros_[i]->get_Medicamento();
+        out << " " << codificarTextoHistorico(med.get_Nome())
+            << " " << static_cast<int>(med.get_Categoria())
+            << " " << med.get_Intervalo()
+            << " " << med.get_custo()
+            << " " << med.get_diasCarencia()
+            << " " << registros_[i]->get_DiaAplic()
+            << " " << registros_[i]->get_NumeroDose()
+            << " " << registros_[i]->get_DiasCarenciaRestantes();
+    }
+}
+
+bool HistoricoSanitario::lerRegistro(std::istream& in){
+    std::string nomeLido;
+    int categoriaLida, intervaloLido, carenciaTotalLida, diaLido, doseLida, carenciaRestanteLida;
+    double custoLido;
+
+    if(!(in >> nomeLido >> categoriaLida >> intervaloLido >> custoLido >> carenciaTotalLida
+            >> diaLido >> doseLida >> carenciaRestanteLida)){
+        return false;
+    }
+
+    if(categoriaLida < VACINA || categoriaLida > OUTRO){
+        categoriaLida = OUTRO;
+    }
+
+    Medicamento med(decodificarTextoHistorico(nomeLido),
+                    static_cast<CategoriaMedicamento>(categoriaLida),
+                    intervaloLido, custoLido, carenciaTotalLida);
+
+    adicionarRegistro(new RegistroSanitario(med, diaLido, doseLida, carenciaRestanteLida));
+    return true;
 }

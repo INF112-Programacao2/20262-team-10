@@ -175,7 +175,7 @@ Animal* AreaQuarentena::darAlta(std::string idAnimal){
 
     std::string areaOrigem = fichas_[indice].areaOrigem_;
 
-    Animal* animal = extrairAnimal(idAnimal);
+    Animal* animal = Area::extrairAnimal(idAnimal);
 
     //ficha sem animal na area, limpa a ficha pra nao ficar lixo
     if(animal == nullptr){
@@ -200,6 +200,22 @@ void AreaQuarentena::removerAnimal(std::string idAnimal){
     }
 
     Area::removerAnimal(idAnimal);
+}
+
+Animal* AreaQuarentena::extrairAnimal(std::string idAnimal){
+
+    int indice = buscarFicha(idAnimal);
+
+    if(indice != -1){
+        removerFicha(indice);
+    }
+
+    Animal* animal = Area::extrairAnimal(idAnimal);
+    if(animal != nullptr){
+        animal->setQuarentena(false);
+    }
+
+    return animal;
 }
 
 //custos

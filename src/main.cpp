@@ -501,6 +501,7 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
         << "[5] Consultar Genealogia (Ancestrais e Filhos)\n"
         << "[6] Emitir Certificado do Animal (.txt)\n"
         << "[7] Aplicar Medicamento (debita do caixa)\n"
+        << "[8] Consultar Historico Sanitario do Animal\n"
         << "[0] Voltar\n"
         << "Opcao: ";
 
@@ -701,9 +702,18 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
             << "Racao: " << (animal->getTipoRacao().empty() ? "Leite" : animal->getTipoRacao())
             << " (" << sacosDia << " sacos/dia)\n"
             << "Gasto diario individual: R$ " << gastoDia << "\n"
-            << "Valor de venda sugerido: R$ " << animal->getValorVendaSugerido() << "\n";
+            << "Valor de venda sugerido: R$ " << animal->getValorVendaSugerido() << "\n"
+            << "Vacinas aplicadas: " << animal->getQtdvacinas() << "\n"
+            << "Em quarentena: " << (animal->getQuarentena() ? "SIM" : "NAO") << "\n"
+            << "Em carencia sanitaria: ";
+            if (animal->emCarencia()) {
+                std::cout << "SIM (" << animal->getHistorico().get_DiasCarenciaRestantes() << " dia(s) restante(s))\n";
+            } else {
+                std::cout << "NAO\n";
+            }
             pausarTela();
         }
+
         else if (opcao == 3) {
             std::string id;
             std::cout << "ID do Animal: ";
@@ -905,12 +915,34 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
             }
             pausarTela();
         }
+
+        else if (opcao == 8){
+            std::string id;
+            std::cout << "ID do Animal: ";
+            std::cin >> id;
+            limparBuffer();
+
+            Animal* animal = fazendaAtual->buscarAnimalGlobal(id);
+            std::cout << "\n--- Historico Sanitario: " << animal->getId() << " ---\n";
+            if (!animal->temHistorico()) {
+                    std::cout << "Nenhum medicamento registrado.\n";
+            } else {
+                animal->getHistorico().exibir();
+                std::cout << std::fixed << std::setprecision(2)
+                        << "Custo sanitario total: R$ " << animal->getHistorico().get_CustoTotal()
+                        << " | Carencia restante: " << animal->getHistorico().get_DiasCarenciaRestantes()
+                        << " dia(s)\n";
+            }
+            pausarTela();
+            }
+        
         else {
             std::cout << "Opcao invalida.\n";
             pausarTela();
         }
     }
 }
+
 
 void menuMovimentacaoReproducao(Farm* fazendaAtual, bool& alterou) {
     while (true) {
@@ -1387,6 +1419,7 @@ void menuQuarentena(Farm* fazendaAtual, bool& alterou){
         << "[2] Enviar Animal para Quarentena\n"
         << "[3] Listar Pacientes\n"
         << "[4] Dar Alta (liberar animal)\n"
+        << "[5] Alterar Custo Diario de Isolamento\n"
         << "[0] Voltar\n"
         << "Opcao: ";
 
@@ -1480,12 +1513,35 @@ void menuQuarentena(Farm* fazendaAtual, bool& alterou){
             }
             pausarTela();
         }
+
+        else if (opcao == 5){
+            AreaQuarentena* quarentena = fazendaAtual->buscarAreaQuarentena();
+            if (quarentena == nullptr) {
+                std::cout << "Nao ha area de quarentena nesta fazenda.\n";
+            } else {
+                double novoCusto;
+                std::cout << std::fixed << std::setprecision(2)
+                          << "Custo diario atual por animal: R$ " << quarentena->getCustoDiarioIsolamento() << "\n"
+                          << "Novo custo diario de isolamento (R$): ";
+                if (!(std::cin >> novoCusto)) {
+                    limparBuffer();
+                    throw std::invalid_argument("Custo invalido.");
+                }
+                limparBuffer();
+                quarentena->setCustoDiarioIsolamento(novoCusto);
+                alterou = true;
+                std::cout << "Custo diario de isolamento atualizado para R$ " << novoCusto << ".\n";
+            }
+            pausarTela();
+        }
+
         else {
             std::cout << "Opcao invalida.\n";
             pausarTela();
         }
     }
 }
+
 
 int main(int argc, char* argv[]) {
     if (argc == 4 && std::string(argv[1]) == "--headless") {
