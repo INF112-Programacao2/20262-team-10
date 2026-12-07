@@ -24,6 +24,16 @@ struct CenarioDolar {
     double fatorRacao(double participacao) const { return 1.0 + participacao * variacao(); }
 };
 
+// Eventos que o motor do tempo aplica sozinho no rebanho (contados para o relatorio da simulacao)
+struct EventosRebanho {
+    int partos = 0;
+    int coberturas = 0;
+    int desmames = 0;
+    int promocoes = 0;
+    int vendas = 0;
+    double valorVendas = 0.0;
+};
+
 class AreaQuarentena;
 
 // Agrega areas, animais, ancestrais e o financeiro da fazenda
@@ -81,6 +91,11 @@ class Farm{
         void adicionarBaixaNaLista(RegistroBaixa* baixa);
         double estimarCustoInvestido(Animal* a, Area* areaDoAnimal);
        
+
+        // motor do tempo: partos, coberturas, desmames, promocoes e vendas do dia (roda DEPOIS da passada do dia)
+        void aplicarEventosDoDia(EventosRebanho& eventos, bool completouMes);
+        // mesmo efeito de venderAnimal(id, 0.0) em cada animal, sem varrer o rebanho a cada venda; devolve o total
+        double venderLote(Animal** animais, Area** areasDosAnimais, int qtd);
 
     public:
         Farm(std::string nome, std::string localizacao, User* proprietario);

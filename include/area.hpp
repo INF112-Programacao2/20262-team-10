@@ -59,8 +59,11 @@ class Area {
         void escreverNoArquivo(std::ofstream& out, std::string idDono, std::string nomeFazenda);
         virtual void removerAnimal(string idAnimal);
         Animal* extrairAnimal(string idAnimal);
+        // tira varios animais do arquivo do tipo numa leitura so (usado na promocao e na venda em lote)
+        static void removerAnimaisDoArquivo(const std::string& tipo, const std::string* ids, int qtd);
         // Promove bezerros aptos e retorna quantos foram promovidos
-        int promoverAnimal(bool confirmar = true);
+        // silencioso: nao imprime nada (o motor do tempo promove sozinho e resume no relatorio)
+        int promoverAnimal(bool confirmar = true, bool silencioso = false);
         Animal* buscarAnimal(string id);
         double getGastoIndividual(string id, double precoLeite, SacaRacao** relatorioRacoes);
         virtual double getGastoDaArea(double precoLeite, SacaRacao** relatorioRacoes);

@@ -13,6 +13,7 @@
 #include <iomanip>
 #include <filesystem>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 
 static const int GERACOES_AVALIADAS = 3;
@@ -2582,6 +2583,7 @@ namespace {
         double gastoRacaoSemDolar = 0.0;  // com o preco cadastrado
         CenarioDolar dolar;
         double fatorDolar = 1.0;
+        EventosRebanho eventosRebanho;
         FotoRebanho inicio;
         FotoRebanho fim;
         const Checkpoint* checkpoints = nullptr;
@@ -2663,6 +2665,12 @@ namespace {
             std::cout << "Cotacao do dolar indisponivel: custos simulados SEM ajuste cambial.\n";
         }
 
+        std::cout << "\n--- EVENTOS DO REBANHO ---\n";
+        std::cout << "Partos: " << r.eventosRebanho.partos << " | Coberturas: " << r.eventosRebanho.coberturas
+                  << " | Desmames: " << r.eventosRebanho.desmames << " | Promocoes: " << r.eventosRebanho.promocoes << "\n";
+        std::cout << "Bois vendidos na meta de abate: " << r.eventosRebanho.vendas
+                  << " (R$ " << r.eventosRebanho.valorVendas << ", ja somados ao caixa)\n";
+
         std::cout << "\n--- REBANHO ---\n";
         std::cout << "Animais: " << r.inicio.animais << " -> " << r.fim.animais << "\n";
         std::cout << "Peso medio: " << r.inicio.pesoMedio() << " kg -> " << r.fim.pesoMedio() << " kg\n";
@@ -2715,6 +2723,189 @@ namespace {
 
         std::cout.flags(flagsAntes);
         std::cout.precision(precisaoAntes);
+    }
+}
+
+namespace {
+    const double PESO_NASCIMENTO_SIMULADO = 35.0; // kg, mesmo peso padrao de nascimento do score
+
+    // sexo do bezerro sem sorteio: depende so da mae e de quantos filhos ela ja teve, entao simular
+    // 1x30 dias ou 30x1 dia da o mesmo rebanho (e os testes podem prever o resultado)
+    char sexoDoProximoFilho(const Vaca* mae) {
+        int soma = mae->getQtdFilhos();
+        const std::string id = mae->getId();
+        for (std::string::size_type i = 0; i < id.size(); i++) {
+            soma += static_cast<unsigned char>(id[i]);
+        }
+        return (soma % 2 == 0) ? 'F' : 'M';
+    }
+}
+
+/* Venda em lote (motor do tempo). Para cada animal faz o mesmo que o venderAnimal: preco sugerido, custo
+ investido, registro de baixa e caixa. A diferenca e o "tem vinculo genealogico?": em vez de varrer o rebanho
+ inteiro a cada venda, os IDs citados como pai/mae (de vivos e de ancestrais) e como touro de vaca prenha sao
+ ordenados UMA vez e consultados por busca binaria. O arquivo do tipo e reescrito uma vez e a limpeza de
+ ancestrais roda uma vez no fim (o venderAnimal fazia as duas coisas a cada animal). */
+double Farm::venderLote(Animal** animais, Area** areasDosAnimais, int qtd) {
+    if (qtd <= 0) return 0.0;
+    if (proprietario == nullptr) {
+        throw std::runtime_error("Proprietario nao definido na fazenda!");
+    }
+
+    // 1) IDs citados por alguem (pai, mae ou touro de prenhez), ordenados para busca binaria
+    const int totalVivos = getQuantidadeTotalAnimais();
+    std::unique_ptr<std::string[]> citados(new std::string[3 * totalVivos + 2 * qtdAncestrais + 1]);
+    int qtdCitados = 0;
+    for (int i = 0; i < qtdAreas; i++) {
+        if (area[i] == nullptr) continue;
+        Animal** rebanho = area[i]->getRebanho();
+        const int n = area[i]->getQtdAnimais();
+        for (int j = 0; j < n; j++) {
+            if (rebanho[j] == nullptr) continue;
+            if (!rebanho[j]->getPai().empty()) citados[qtdCitados++] = rebanho[j]->getPai();
+            if (!rebanho[j]->getMae().empty()) citados[qtdCitados++] = rebanho[j]->getMae();
+            Vaca* v = dynamic_cast<Vaca*>(rebanho[j]);
+            if (v != nullptr && v->getPrenha() && !v->getIdTouroPai().empty()) citados[qtdCitados++] = v->getIdTouroPai();
+        }
+    }
+    for (int i = 0; i < qtdAncestrais; i++) {
+        if (!ancestrais[i].getIdPai().empty()) citados[qtdCitados++] = ancestrais[i].getIdPai();
+        if (!ancestrais[i].getIdMae().empty()) citados[qtdCitados++] = ancestrais[i].getIdMae();
+    }
+    std::sort(citados.get(), citados.get() + qtdCitados);
+
+    // 2) cada venda: mesmas contas do venderAnimal
+    std::unique_ptr<std::string[]> idsVendidos(new std::string[qtd]);
+    std::unique_ptr<std::string[]> tiposVendidos(new std::string[qtd]);
+    double total = 0.0;
+    for (int k = 0; k < qtd; k++) {
+        Animal* animal = animais[k];
+        const std::string id = animal->getId();
+        const std::string tipo = animal->getTipo();
+        const double valorVenda = animal->calcularValorVendaSugerido(arrobaDeReferencia(animal, proprietario),
+                                                                     proprietario->getPrecoLeite());
+        const double custoInvestido = estimarCustoInvestido(animal, areasDosAnimais[k]);
+
+        const bool temVinculo = !animal->getPai().empty() || !animal->getMae().empty() || animal->getQtdFilhos() > 0
+                             || std::binary_search(citados.get(), citados.get() + qtdCitados, id);
+        if (temVinculo) {
+            animal->calcularScoreBase();
+            registrarAncestralDeAnimal(animal, "vendido");
+        }
+
+        delete areasDosAnimais[k]->extrairAnimal(id);
+        idsVendidos[k] = id;
+        tiposVendidos[k] = tipo;
+
+        saldoCaixa += valorVenda;
+        lucroAcumuladoVendas += valorVenda;
+        adicionarBaixaNaLista(new RegistroBaixa(id, tipo, VENDA, valorVenda, custoInvestido, diaAtualSimulacao));
+        qtdBaixas++;
+        total += valorVenda;
+    }
+
+    // 3) arquivos (uma reescrita por tipo) e limpeza de ancestrais (uma vez)
+    const char* const TIPOS[] = {"vaca", "touro", "boicorte", "bezerro"};
+    std::unique_ptr<std::string[]> idsDoTipo(new std::string[qtd]);
+    for (int t = 0; t < 4; t++) {
+        int n = 0;
+        for (int k = 0; k < qtd; k++) {
+            if (tiposVendidos[k] == TIPOS[t]) idsDoTipo[n++] = idsVendidos[k];
+        }
+        Area::removerAnimaisDoArquivo(TIPOS[t], idsDoTipo.get(), n);
+    }
+    limpezaDeAncestrais();
+    return total;
+}
+
+/* Eventos que mudam o rebanho. Primeiro so ANOTA (numa passada), depois aplica: vender, parir ou promover
+ no meio da passada mexeria no vetor que esta sendo percorrido. Ordem: desmame (na propria passada, nao muda o
+ vetor) -> vendas -> partos -> promocoes (so quando vira o mes) -> coberturas. Os scores sao recalculados antes
+ de vender e de promover, para o preco e o destino nao dependerem de quando a ultima simulacao terminou. */
+void Farm::aplicarEventosDoDia(EventosRebanho& eventos, bool completouMes) {
+    const int total = getQuantidadeTotalAnimais();
+    if (total == 0) return;
+
+    std::unique_ptr<Animal*[]> bois(new Animal*[total]);      // na meta de abate
+    std::unique_ptr<Area*[]> areasDosBois(new Area*[total]);
+    std::unique_ptr<Vaca*[]> maes(new Vaca*[total]);          // gestacao completa
+    std::unique_ptr<Area*[]> areasDasMaes(new Area*[total]);
+    std::unique_ptr<Vaca*[]> vacasAptas(new Vaca*[total]);
+    std::unique_ptr<Touro*[]> touros(new Touro*[total]);
+    int qtdVenda = 0, qtdParto = 0, qtdAptas = 0, qtdTouros = 0;
+    bool haPromocao = false;
+
+    for (int i = 0; i < qtdAreas; i++) {
+        if (area[i] == nullptr) continue;
+        Animal** rebanho = area[i]->getRebanho();
+        const int qtd = area[i]->getQtdAnimais();
+        for (int j = 0; j < qtd; j++) {
+            Animal* a = rebanho[j];
+            if (a == nullptr) continue;
+
+            if (Vaca* v = dynamic_cast<Vaca*>(a)) {
+                if (v->prontaParaParir()) {
+                    maes[qtdParto] = v;
+                    areasDasMaes[qtdParto++] = area[i];
+                }
+                else if (v->aptaParaCobertura()) vacasAptas[qtdAptas++] = v;
+            } else if (Touro* t = dynamic_cast<Touro*>(a)) {
+                if (!t->getQuarentena() && t->getIdadeMeses() >= 15) touros[qtdTouros++] = t;
+            } else if (Boicorte* b = dynamic_cast<Boicorte*>(a)) {
+                if (b->prontoAbate() && !b->getQuarentena() && !b->emCarencia()) {
+                    bois[qtdVenda] = b;
+                    areasDosBois[qtdVenda++] = area[i];
+                }
+            } else if (Bezerro* bz = dynamic_cast<Bezerro*>(a)) {
+                if (!bz->getDesmamado() && bz->getIdadeMeses() >= IDADE_DESMAME_MESES && bz->realizarDesmame()) {
+                    eventos.desmames++;
+                }
+                if (completouMes && bz->podeSerPromovido()) haPromocao = true;
+            }
+        }
+    }
+
+    // vendas: boi na meta de abate vai a venda pelo valor sugerido (o dinheiro entra no caixa pelo venderAnimal)
+    if (qtdVenda > 0) {
+        recalcularScoresGeneticos();
+        eventos.valorVendas += venderLote(bois.get(), areasDosBois.get(), qtdVenda);
+        eventos.vendas += qtdVenda;
+    }
+
+    // partos: o bezerro nasce na area da mae (se ela estiver na quarentena, na area de origem dela)
+    for (int k = 0; k < qtdParto; k++) {
+        Vaca* mae = maes[k];
+        std::string areaNascimento = areasDasMaes[k]->getNomeArea();
+        if (AreaQuarentena* q = dynamic_cast<AreaQuarentena*>(areasDasMaes[k])) {
+            areaNascimento = q->getAreaOrigem(mae->getId());
+            if (buscarArea(areaNascimento) == nullptr) continue; // sem area de origem: o parto espera a alta
+        }
+        registrarNascimento(mae->getId(), areaNascimento, sexoDoProximoFilho(mae), PESO_NASCIMENTO_SIMULADO);
+        eventos.partos++;
+    }
+
+    // promocoes: aos 12 meses o bezerro vira adulto no destino recomendado (vaca, touro ou boi de corte)
+    if (haPromocao) {
+        recalcularScoresGeneticos();
+        for (int i = 0; i < qtdAreas; i++) {
+            if (area[i] != nullptr) {
+                eventos.promocoes += area[i]->promoverAnimal(false, true);
+            }
+        }
+    }
+
+    // coberturas: cada vaca apta tenta os touros na ordem; parentesco proximo bloqueia e passa para o proximo
+    for (int k = 0; k < qtdAptas && qtdTouros > 0; k++) {
+        for (int t = 0; t < qtdTouros; t++) {
+            try {
+                touros[t]->cobrirFemea(vacasAptas[k]);
+                registrarAncestralDeAnimal(touros[t], "ativo");
+                eventos.coberturas++;
+                break;
+            } catch (const std::runtime_error&) {
+                // parentesco ou outra restricao: tenta o proximo touro
+            }
+        }
     }
 }
 
@@ -2823,6 +3014,9 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
                 quarentena->avancarDia();
             }
         }
+
+        // 3b) eventos do rebanho: partos, coberturas, desmames, promocoes e vendas (depois da passada do dia)
+        aplicarEventosDoDia(r.eventosRebanho, completouMes);
 
         // 4) linha do tempo: pontos igualmente espaçados, o ultimo e sempre o ultimo dia
         if (qtdCheckpoints < totalCheckpoints && dia == ((qtdCheckpoints + 1) * qtdDias) / totalCheckpoints) {

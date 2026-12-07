@@ -12,7 +12,14 @@ private:
     double ultimaProducaoLeiteDia;
     bool emLactacao, prenha;
     std::string idTouroPai;
+    // ciclo reprodutivo (motor do tempo)
+    int diasGestacao;   // dias desde a cobertura (0 se vazia)
+    int diasLactacao;   // dias desde o inicio da lactacao atual (0 se seca)
+    int diasDesdeParto; // dias desde o ultimo parto (-1 = sem parto registrado)
     Vaca();
+    // campos da vaca depois da base, na ordem do arquivo (os 3 contadores ficam no fim: arquivo antigo nao os tem)
+    void escreverCampos(std::ostream& out) const;
+    void lerContadoresOpcionais(std::istream& resto);
 public:
     //construtor animal adquirido
     Vaca(std::string id, double p, int iM, int qtdF, int qtdV, std::string* filhosIniciais = nullptr);
@@ -25,6 +32,13 @@ public:
     std::string getTipoRacao() const override;
     double calcularSacosDiarios(SacaRacao** relatorioRacao) const override;
     bool getPrenha()const;
+    int getDiasGestacao()const;
+    int getDiasLactacao()const;
+    int getDiasDesdeParto()const;
+    // ja completou a gestacao (285 dias): o motor do tempo registra o nascimento
+    bool prontaParaParir()const;
+    // vazia, com idade e fora da quarentena/espera pos-parto: o motor do tempo pode cobrir
+    bool aptaParaCobertura()const;
     bool obterRazaoProducao(double& razao) const override;
     void avancarUmDia(bool completouMes) override;
     //sets

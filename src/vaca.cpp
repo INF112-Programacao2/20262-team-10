@@ -10,12 +10,19 @@ namespace {
     const int IDADE_FIM_CRESCIMENTO = 24;
     const double GANHO_DIARIO_JOVEM = 0.5;
     const double PESO_MAXIMO_VACA = 550.0;
+    const int IDADE_MINIMA_REPRODUCAO = 15;   // meses
+    const int DIAS_GESTACAO = 285;            // duracao media da gestacao bovina
+    const int DURACAO_LACTACAO = 305;         // lactacao padrao: depois disso a vaca seca
+    const int DIAS_SECAGEM_ANTES_PARTO = 60;  // seca 60 dias antes do parto, mesmo que a lactacao nao tenha acabado
+    const int ESPERA_POS_PARTO = 60;          // descanso apos o parto antes de nova cobertura
 }
 
 Vaca::Vaca(std::string id, double p, int iM, int qtdF, int qtdV, std::string* filhosIniciais)
-: Animal(id, 'F', p, iM, qtdF, qtdV, filhosIniciais), producaoLeiteDia(0.0), ultimaProducaoLeiteDia(0.0), emLactacao(false), prenha(false) {}
+: Animal(id, 'F', p, iM, qtdF, qtdV, filhosIniciais), producaoLeiteDia(0.0), ultimaProducaoLeiteDia(0.0), emLactacao(false), prenha(false),
+  diasGestacao(0), diasLactacao(0), diasDesdeParto(-1) {}
 
-Vaca::Vaca() : Animal(), producaoLeiteDia(0.0), ultimaProducaoLeiteDia(0.0), emLactacao(false), prenha(false) {
+Vaca::Vaca() : Animal(), producaoLeiteDia(0.0), ultimaProducaoLeiteDia(0.0), emLactacao(false), prenha(false),
+  diasGestacao(0), diasLactacao(0), diasDesdeParto(-1) {
     sexo = 'F';
 }
 
@@ -29,11 +36,38 @@ std::string Vaca::getTipo() const {return "vaca";}
 std::string Vaca::getIdTouroPai() const {return idTouroPai;}
 bool Vaca::podeSerPromovido() const {return false;}
 bool Vaca::getPrenha()const {return prenha;}
+int Vaca::getDiasGestacao()const {return diasGestacao;}
+int Vaca::getDiasLactacao()const {return diasLactacao;}
+int Vaca::getDiasDesdeParto()const {return diasDesdeParto;}
 
-// so a vaca jovem (< 24 meses) ainda engorda; adulta mantem o peso
+bool Vaca::prontaParaParir()const {
+    return prenha && diasGestacao >= DIAS_GESTACAO;
+}
+
+bool Vaca::aptaParaCobertura()const {
+    if (prenha || EmQuarentena || idadeMeses < IDADE_MINIMA_REPRODUCAO) return false;
+    return diasDesdeParto < 0 || diasDesdeParto >= ESPERA_POS_PARTO;
+}
+
+// so a vaca jovem (< 24 meses) ainda engorda; adulta mantem o peso.
+// ciclo: a gestacao conta os dias ate o parto; a lactacao seca aos 305 dias ou 60 dias antes do proximo parto
 void Vaca::avancarUmDia(bool completouMes) {
     if (idadeMeses < IDADE_FIM_CRESCIMENTO) {
         ganharPeso(GANHO_DIARIO_JOVEM, PESO_MAXIMO_VACA);
+    }
+    if (prenha) {
+        diasGestacao++;
+    }
+    if (diasDesdeParto >= 0) {
+        diasDesdeParto++;
+    }
+    if (emLactacao) {
+        diasLactacao++;
+        const bool fimDaLactacao = diasLactacao >= DURACAO_LACTACAO;
+        const bool pertoDoParto = prenha && diasGestacao >= DIAS_GESTACAO - DIAS_SECAGEM_ANTES_PARTO;
+        if (fimDaLactacao || pertoDoParto) {
+            setEmLactacao(false); // secagem: guarda a ultima producao para o score
+        }
     }
     Animal::avancarUmDia(completouMes);
 }
@@ -55,6 +89,12 @@ void Vaca::setProducaoLeiteDia(double p) {
 }
 
 void Vaca::setEmLactacao(bool l) {
+    if (l && !emLactacao) {
+        diasLactacao = 0; // comeca uma lactacao nova
+    }
+    if (!l) {
+        diasLactacao = 0;
+    }
     emLactacao = l;
     if (emLactacao) {
         if (producaoLeiteDia <= 0.0) {
@@ -138,6 +178,7 @@ bool Vaca::emprenhar(Touro* macho) {
 
     macho->calcularScoreBase();
     prenha = true;
+    diasGestacao = 0;
     idTouroPai = macho->getId();
     return true;
 }
@@ -145,15 +186,36 @@ bool Vaca::emprenhar(Touro* macho) {
 std::string Vaca::parir() {
     if (!prenha) throw std::runtime_error("Esta vaca nao esta prenha!");
     prenha = false;
+    diasGestacao = 0;
+    diasDesdeParto = 0;
     std::string PaiRegistrado = idTouroPai;
     idTouroPai = "";
+    setEmLactacao(false); // o parto sempre abre uma lactacao NOVA (zera o contador)
     setEmLactacao(true);
     return PaiRegistrado;
 }
 
+void Vaca::escreverCampos(std::ostream& out) const {
+    out << " " << producaoLeiteDia << " " << emLactacao << " " << prenha << " " << formatarTextoSalvar(idTouroPai)
+        << " " << ultimaProducaoLeiteDia << " " << diasGestacao << " " << diasLactacao << " " << diasDesdeParto << "\n";
+}
+
+// o resto da linha pode ter so a ultima producao (formato antigo) ou nada (formato mais antigo ainda)
+void Vaca::lerContadoresOpcionais(std::istream& resto) {
+    if (!(resto >> ultimaProducaoLeiteDia)) {
+        ultimaProducaoLeiteDia = emLactacao ? producaoLeiteDia : 0.0;
+        return;
+    }
+    if (!(resto >> diasGestacao >> diasLactacao >> diasDesdeParto)) {
+        diasGestacao = 0;   // arquivo sem o ciclo reprodutivo: a contagem recomeca agora
+        diasLactacao = 0;
+        diasDesdeParto = -1;
+    }
+}
+
 void Vaca::escreverLinhaArquivo(std::ofstream& out) const {
     escreverBase(out);
-    out << " " << producaoLeiteDia << " " << emLactacao << " " << prenha << " " << formatarTextoSalvar(idTouroPai) << " " << ultimaProducaoLeiteDia << "\n";
+    escreverCampos(out);
 }
 
 void Vaca::salvarEmArquivo() {
@@ -176,16 +238,14 @@ void Vaca::salvarEmArquivo() {
                 std::string restoLinha;
                 std::getline(leitura, restoLinha);
                 std::istringstream issResto(restoLinha);
-                if (!(issResto >> aux.ultimaProducaoLeiteDia)) {
-                    aux.ultimaProducaoLeiteDia = aux.emLactacao ? aux.producaoLeiteDia : 0.0;
-                }
+                aux.lerContadoresOpcionais(issResto);
                 if(aux._id == _id) {
                     escreverBase(temp);
-                    temp << " " << producaoLeiteDia << " " << emLactacao << " " << prenha << " " << formatarTextoSalvar(idTouroPai) << " " << ultimaProducaoLeiteDia << "\n";
+                    escreverCampos(temp);
                     vacaAtualizada = true;
                 } else {
                     aux.escreverBase(temp);
-                    temp << " " << aux.producaoLeiteDia << " " << aux.emLactacao << " " << aux.prenha << " " << formatarTextoSalvar(aux.idTouroPai) << " " << aux.ultimaProducaoLeiteDia << "\n";
+                    aux.escreverCampos(temp);
                 }
             }
             leitura.close();
@@ -193,7 +253,7 @@ void Vaca::salvarEmArquivo() {
 
         if(!vacaAtualizada) {
             escreverBase(temp);
-            temp << " " << producaoLeiteDia << " " << emLactacao << " " << prenha << " " << formatarTextoSalvar(idTouroPai) << " " << ultimaProducaoLeiteDia << "\n";
+            escreverCampos(temp);
         }
     } catch (...) {
         if(leitura.is_open()) leitura.close();
@@ -227,9 +287,7 @@ Vaca* Vaca::carregarProximo(std::ifstream& arquivo) {
         std::string restoLinha;
         std::getline(arquivo, restoLinha);
         std::istringstream issResto(restoLinha);
-        if (!(issResto >> vacaCarregada->ultimaProducaoLeiteDia)) {
-            vacaCarregada->ultimaProducaoLeiteDia = vacaCarregada->emLactacao ? vacaCarregada->producaoLeiteDia : 0.0;
-        }
+        vacaCarregada->lerContadoresOpcionais(issResto);
         return vacaCarregada;
     } catch (...) {
         delete vacaCarregada;

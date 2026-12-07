@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cctype>
 #include <limits>
+#include <algorithm>
+#include <memory>
 #include "area.hpp"
 #include "farm.hpp"
 #include "animal.hpp"
@@ -62,7 +64,10 @@ static std::string formatarTextoAreaSalvar(std::string texto) {
     return formatado;
 }
 
-static void removerAnimalDoArquivo(const std::string& tipo, const std::string& id) {
+// Tira do arquivo do tipo as linhas de VARIOS animais numa leitura so (os IDs sao ordenados e consultados por
+// busca binaria). Antes era uma reescrita do arquivo inteiro por animal, o que pesava com muitos animais
+void Area::removerAnimaisDoArquivo(const std::string& tipo, const std::string* ids, int qtd) {
+    if (ids == nullptr || qtd <= 0) return;
     std::string caminho;
     if (tipo == "vaca") caminho = "./data/vacas.txt";
     else if (tipo == "touro") caminho = "./data/touros.txt";
@@ -73,7 +78,12 @@ static void removerAnimalDoArquivo(const std::string& tipo, const std::string& i
     std::ifstream leitura(caminho);
     if (!leitura.is_open()) return;
 
-    std::string idFormatado = formatarTextoAreaSalvar(id);
+    std::unique_ptr<std::string[]> idsFormatados(new std::string[qtd]);
+    for (int i = 0; i < qtd; i++) {
+        idsFormatados[i] = formatarTextoAreaSalvar(ids[i]);
+    }
+    std::sort(idsFormatados.get(), idsFormatados.get() + qtd);
+
     std::string caminhoTemp = caminho + ".tmp";
     std::ofstream temp(caminhoTemp);
     if (!temp.is_open()) {
@@ -85,7 +95,7 @@ static void removerAnimalDoArquivo(const std::string& tipo, const std::string& i
     while (std::getline(leitura, linha)) {
         std::istringstream iss(linha);
         std::string idLido;
-        if ((iss >> idLido) && idLido != idFormatado) {
+        if ((iss >> idLido) && !std::binary_search(idsFormatados.get(), idsFormatados.get() + qtd, idLido)) {
             temp << linha << "\n";
         }
     }
@@ -94,6 +104,10 @@ static void removerAnimalDoArquivo(const std::string& tipo, const std::string& i
     temp.close();
     std::remove(caminho.c_str());
     std::rename(caminhoTemp.c_str(), caminho.c_str());
+}
+
+static void removerAnimalDoArquivo(const std::string& tipo, const std::string& id) {
+    Area::removerAnimaisDoArquivo(tipo, &id, 1);
 }
 
 void Area::atualizarCapacidadeMaxima() {
@@ -221,27 +235,30 @@ void Area::removerAnimal(string idAnimal) {
     std::cout << "Animal removido e deletado com sucesso!" << std::endl;
 }
 
-int Area::promoverAnimal(bool confirmar) {
+int Area::promoverAnimal(bool confirmar, bool silencioso) {
+    std::ostream semSaida(nullptr); // descarta tudo que for escrito
+    std::ostream& saida = silencioso ? semSaida : std::cout;
     if (rebanho == nullptr) throw std::runtime_error("Rebanho da area nao foi alocado!");
 
     int promovidos = 0;
+    std::unique_ptr<std::string[]> promovidosIds(new std::string[qtdAtualDeAnimais > 0 ? qtdAtualDeAnimais : 1]);
 
     for (int i = 0; i < qtdAtualDeAnimais; i++) {
         if (rebanho[i] == nullptr)
             continue;
 
         if (rebanho[i]->podeSerPromovido() && rebanho[i]->getTipo() == "bezerro") {
-            std::cout << "O animal " << rebanho[i]->getId() << " ja esta na idade apropriada para promocao.\n";
+            saida << "O animal " << rebanho[i]->getId() << " ja esta na idade apropriada para promocao.\n";
             Bezerro* bezSugestao = dynamic_cast<Bezerro*>(rebanho[i]);
             std::string destino = (bezSugestao != nullptr)
                 ? bezSugestao->recomendarDestinoMaturidade()
                 : ((rebanho[i]->getScoreGenetico() >= 60.0) ? "touro" : "boicorte");
 
-            std::cout << "Score genetico: " << rebanho[i]->getScoreGenetico()
+            saida << "Score genetico: " << rebanho[i]->getScoreGenetico()
                       << " | destino sugerido: " << destino << "\n";
             string resposta = "Y";
             if (confirmar) {
-                std::cout << "Gostaria de realizar a promocao [Y/N]? ";
+                saida << "Gostaria de realizar a promocao [Y/N]? ";
                 std::cin >> resposta;
                 std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
             }
@@ -254,22 +271,22 @@ int Area::promoverAnimal(bool confirmar) {
                         t->copiarEstadoParaPromocao(*rebanho[i]);
                         t->transferirHistoricoDe(*rebanho[i]);
 
-                        removerAnimalDoArquivo("bezerro", rebanho[i]->getId());
+                        promovidosIds[promovidos] = rebanho[i]->getId(); // sai do bezerros.txt no fim, de uma vez
                         delete rebanho[i];
                         rebanho[i] = t;
                         promovidos++;
-                        std::cout << "Bezerro promovido a touro com sucesso!\n";
+                        saida << "Bezerro promovido a touro com sucesso!\n";
                     } else {
                         Boicorte* b = new Boicorte(rebanho[i]->getId(),
                             rebanho[i]->getPeso(), rebanho[i]->getIdadeMeses(), 0, rebanho[i]->getQtdvacinas());
                         b->copiarEstadoParaPromocao(*rebanho[i]);
                         b->transferirHistoricoDe(*rebanho[i]);
 
-                        removerAnimalDoArquivo("bezerro", rebanho[i]->getId());
+                        promovidosIds[promovidos] = rebanho[i]->getId(); // sai do bezerros.txt no fim, de uma vez
                         delete rebanho[i];
                         rebanho[i] = b;
                         promovidos++;
-                        std::cout << "Bezerro promovido a boi de corte com sucesso!\n";
+                        saida << "Bezerro promovido a boi de corte com sucesso!\n";
                     }
                 } else if (rebanho[i]->getSexo() == 'F') {
                     Vaca* v = new Vaca(rebanho[i]->getId(),
@@ -277,16 +294,17 @@ int Area::promoverAnimal(bool confirmar) {
                     v->copiarEstadoParaPromocao(*rebanho[i]);
                     v->transferirHistoricoDe(*rebanho[i]);
 
-                    removerAnimalDoArquivo("bezerro", rebanho[i]->getId());
+                    promovidosIds[promovidos] = rebanho[i]->getId(); // sai do bezerros.txt no fim, de uma vez
                     delete rebanho[i];
                     rebanho[i] = v;
                     promovidos++;
-                    std::cout << "Bezerro promovido a vaca com sucesso!\n";
+                    saida << "Bezerro promovido a vaca com sucesso!\n";
                 }
             }
         }
     }
 
+    removerAnimaisDoArquivo("bezerro", promovidosIds.get(), promovidos);
     return promovidos;
 }
 

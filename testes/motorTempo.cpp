@@ -67,6 +67,7 @@ namespace {
         f.adicionarAnimalNaArea(area, new Vaca("V2", 400.0, 10, 0, 0), true);   // jovem: +0.5/dia
         f.adicionarAnimalNaArea(area, new Touro("T1", 700.0, 10, 0, 0, nullptr, 50.0), true); // jovem: +0.6/dia
         Boicorte* b = new Boicorte("BC1", 600.0, 20, 0, 0); b->setFaseEngorda(true); b->setrendimentoCarcaca(0.52);
+        b->setmetaAbatePeso(800.0); // meta alta: o boi fica no rebanho (a venda automatica tem teste proprio)
         f.adicionarAnimalNaArea(area, b, true);                                  // engorda: +1.4/dia
         f.adicionarAnimalNaArea(area, new Bezerro("B1", 'M', 100.0, 6, 0, 0, nullptr, 4.0, 0.7, 0, false), true); // +0.7/dia
     }
@@ -122,7 +123,9 @@ int main(int argc, char** argv) {
         check(perto(achar(f, "BC1")->getPeso(), 700.0), "boi para no teto de 700 kg");
         check(perto(achar(f, "V2")->getPeso(), 475.0), "vaca jovem continua crescendo (fim aos 24 meses)", std::to_string(achar(f, "V2")->getPeso()));
         Boicorte* bc = dynamic_cast<Boicorte*>(achar(f, "BC1"));
-        check(bc->prontoAbate(), "prontoAbate() true com 700 kg (meta padrao 600)");
+        check(!bc->prontoAbate(), "meta de 800 kg acima do teto: o boi nunca fica pronto");
+        bc->setmetaAbatePeso(650.0);
+        check(bc->prontoAbate(), "prontoAbate() true com 700 kg e meta de 650 kg");
     }
 
     std::cout << "== M4. propriedade: 1x30 dias == 3x10 dias == 30x1 dia ==\n";
@@ -285,6 +288,7 @@ int main(int argc, char** argv) {
         User u("a", "b", "c", "d"); Farm f("F", "L", &u);
         f.adicionarArea(new Area("P", "bom", 100.0), true);
         Boicorte* b = new Boicorte("B700", 700.0, 30, 0, 0); b->setFaseEngorda(true); b->setrendimentoCarcaca(0.55);
+        b->setmetaAbatePeso(800.0); // meta acima do teto: o boi nao e vendido e da para ver o caixa so com gastos
         f.adicionarAnimalNaArea("P", b, true);
         const double gastoDia = f.calcularGastoTotalDiarioFazenda();
         capturar([&] { f.avancarDiaSimulacao(30); });
@@ -328,6 +332,110 @@ int main(int argc, char** argv) {
         capturar([&] { f.avancarDiaSimulacao(30); });
         const double esperado = (421.0 - 35.0) / (13 * 30.0); // (peso - peso ao nascer padrao) / dias de vida
         check(antes == 0.0 && perto(b->getGanhoMedioPeso(), esperado, 1e-9), "apos 1 mes: ganho medio recalculado", std::to_string(b->getGanhoMedioPeso()));
+    }
+
+    std::cout << "== M14. ciclo reprodutivo: cobertura automatica, parto no dia 285 e nova cobertura 60 dias depois ==\n";
+    {
+        User u("a", "b", "c", "d"); Farm f("F", "L", &u);
+        f.adicionarArea(new Area("P", "bom", 100.0), true);
+        f.adicionarAnimalNaArea("P", new Vaca("VP", 500.0, 30, 0, 0), true);
+        f.adicionarAnimalNaArea("P", new Touro("TP", 800.0, 40, 0, 0, nullptr, 50.0), true);
+        Vaca* v = dynamic_cast<Vaca*>(achar(f, "VP"));
+        capturar([&] { f.avancarDiaSimulacao(1); });
+        check(v->getPrenha() && v->getIdTouroPai() == "TP", "dia 1: vaca vazia e apta e coberta pelo touro da fazenda");
+        capturar([&] { f.avancarDiaSimulacao(284); });
+        check(v->getPrenha() && v->getDiasGestacao() == 284 && f.getQuantidadeTotalAnimais() == 2, "dia 285: 284 dias de gestacao, ainda sem parto");
+        capturar([&] { f.avancarDiaSimulacao(1); });
+        check(!v->getPrenha() && v->getEmLactacao() && v->getDiasDesdeParto() == 0 && f.getQuantidadeTotalAnimais() == 3 && v->getQtdFilhos() == 1,
+              "dia 286: parto (285 dias), bezerro na area e mae em lactacao", std::to_string(f.getQuantidadeTotalAnimais()));
+        capturar([&] { f.avancarDiaSimulacao(59); });
+        check(!v->getPrenha(), "59 dias apos o parto: ainda em descanso");
+        capturar([&] { f.avancarDiaSimulacao(1); });
+        check(v->getPrenha() && v->getEmLactacao(), "60 dias apos o parto: coberta de novo (e segue em lactacao)");
+        // a lactacao seca 60 dias antes do proximo parto: gestacao 225
+        capturar([&] { f.avancarDiaSimulacao(224); });
+        check(v->getEmLactacao() && v->getDiasGestacao() == 224, "gestacao 224: ainda em lactacao");
+        capturar([&] { f.avancarDiaSimulacao(1); });
+        check(!v->getEmLactacao() && v->getUltimaProducaoLeiteDia() > 0.0, "gestacao 225: secou (60 dias antes do parto) e guardou a ultima producao");
+    }
+
+    std::cout << "== M15. lactacao sem nova prenhez seca aos 305 dias; parentesco bloqueia a cobertura ==\n";
+    {
+        User u("a", "b", "c", "d"); Farm f("F", "L", &u);
+        f.adicionarArea(new Area("P", "bom", 100.0), true);
+        Vaca* v = new Vaca("VS", 500.0, 30, 0, 0); v->setEmLactacao(true); v->setProducaoLeiteDia(18.0); v->setIdPai("TF");
+        f.adicionarAnimalNaArea("P", v, true);
+        f.adicionarAnimalNaArea("P", new Touro("TF", 800.0, 60, 0, 0, nullptr, 50.0), true); // pai da vaca
+        capturar([&] { f.avancarDiaSimulacao(304); });
+        check(v->getEmLactacao() && !v->getPrenha(), "304 dias: lactando; o pai nao cobre a filha");
+        capturar([&] { f.avancarDiaSimulacao(1); });
+        check(!v->getEmLactacao() && v->getProducaoLeiteDia() == 0.0, "305 dias: secou");
+    }
+
+    std::cout << "== M16. desmame aos 7 meses e promocao aos 12 ==\n";
+    {
+        User u("a", "b", "c", "d"); Farm f("F", "L", &u);
+        f.adicionarArea(new Area("P", "bom", 100.0), true);
+        f.adicionarAnimalNaArea("P", new Bezerro("BF", 'F', 150.0, 6, 0, 0, nullptr, 4.0, 0.7, 0, false), true);
+        Bezerro* b = dynamic_cast<Bezerro*>(achar(f, "BF"));
+        capturar([&] { f.avancarDiaSimulacao(29); });
+        check(!b->getDesmamado(), "6 meses: ainda mamando");
+        capturar([&] { f.avancarDiaSimulacao(1); });
+        check(b->getDesmamado() && b->getIdadeDesmameMeses() == 7, "7 meses: desmamado sozinho");
+        capturar([&] { f.avancarDiaSimulacao(149); });
+        check(dynamic_cast<Bezerro*>(achar(f, "BF")) != nullptr, "11 meses: ainda bezerro");
+        capturar([&] { f.avancarDiaSimulacao(1); });
+        check(dynamic_cast<Vaca*>(achar(f, "BF")) != nullptr, "12 meses: promovida a vaca (femea)");
+    }
+
+    std::cout << "== M17. venda automatica do boi na meta de abate ==\n";
+    {
+        User u("a", "b", "c", "d"); Farm f("F", "L", &u);
+        f.adicionarArea(new Area("P", "bom", 100.0), true);
+        Boicorte* b = new Boicorte("BV", 595.0, 24, 0, 0); b->setFaseEngorda(true); b->setrendimentoCarcaca(0.52); // +1,4 kg/dia
+        f.adicionarAnimalNaArea("P", b, true);
+        capturar([&] { f.avancarDiaSimulacao(3); });
+        const double caixaAntes = f.getSaldoCaixa();
+        check(f.getQuantidadeTotalAnimais() == 1, "dia 3: 599,2 kg, ainda no rebanho");
+        capturar([&] { f.avancarDiaSimulacao(1); });
+        check(f.getQuantidadeTotalAnimais() == 0 && f.getSaldoCaixa() - caixaAntes > 1000.0,
+              "dia 4: 600,6 kg -> vendido e o valor entrou no caixa", std::to_string(f.getSaldoCaixa() - caixaAntes));
+    }
+
+    std::cout << "== M18. arquivo: contadores salvos no fim da linha; linha antiga carrega com padrao ==\n";
+    {
+        std::filesystem::create_directories("data");
+        Vaca v("VA", 500.0, 30, 0, 0); v.setEmLactacao(true);
+        Touro t("TA", 800.0, 40, 0, 0, nullptr, 50.0); t.cobrirFemea(&v);
+        { std::ofstream out("data/vaca_teste.txt"); v.escreverLinhaArquivo(out); }
+        std::ifstream in("data/vaca_teste.txt"); Vaca* lida = Vaca::carregarProximo(in);
+        check(lida && lida->getPrenha() && lida->getDiasGestacao() == 0 && lida->getDiasDesdeParto() == -1 && lida->getEmLactacao(), "salvar/carregar preserva o ciclo");
+        delete lida;
+        // formato antigo: mesma linha sem os 3 contadores
+        std::ifstream in2("data/vaca_teste.txt"); std::string linha; std::getline(in2, linha);
+        for (int k = 0; k < 3; k++) linha = linha.substr(0, linha.find_last_of(' '));
+        { std::ofstream out("data/vaca_antiga.txt"); out << linha << "\n"; }
+        std::ifstream in3("data/vaca_antiga.txt"); Vaca* antiga = Vaca::carregarProximo(in3);
+        check(antiga && antiga->getPrenha() && antiga->getDiasGestacao() == 0 && antiga->getDiasDesdeParto() == -1, "linha antiga (sem contadores) carrega sem erro");
+        delete antiga;
+    }
+
+    std::cout << "== M19. propriedade com ciclo completo: 1x400 dias == 400x1 dia ==\n";
+    {
+        auto montarCiclo = [](Farm& f) {
+            f.adicionarArea(new Area("P", "bom", 200.0), true);
+            for (int i = 0; i < 6; i++) f.adicionarAnimalNaArea("P", new Vaca("C" + std::to_string(i), 480.0, 20 + i, 0, 0), true);
+            f.adicionarAnimalNaArea("P", new Touro("TC", 800.0, 40, 0, 0, nullptr, 50.0), true);
+            Boicorte* b = new Boicorte("BCC", 560.0, 20, 0, 0); b->setFaseEngorda(true); b->setrendimentoCarcaca(0.52);
+            f.adicionarAnimalNaArea("P", b, true);
+            f.adicionarAnimalNaArea("P", new Bezerro("BZC", 'M', 120.0, 5, 0, 0, nullptr, 4.0, 0.7, 0, false), true);
+        };
+        auto resumo = [](Farm& f) { std::ostringstream o; o.precision(10); o << f.getDiaAtualSimulacao() << "|" << f.getQuantidadeTotalAnimais() << "|" << f.getSaldoCaixa(); return o.str(); };
+        User u1("a", "b", "c", "d"), u2("a", "b", "c", "d");
+        Farm a("A", "L", &u1), b("B", "L", &u2); montarCiclo(a); montarCiclo(b);
+        capturar([&] { a.avancarDiaSimulacao(400); });
+        capturar([&] { for (int i = 0; i < 400; i++) b.avancarDiaSimulacao(1); });
+        check(resumo(a) == resumo(b) && a.getQuantidadeTotalAnimais() > 9, "mesmo rebanho e mesmo caixa (com partos e vendas no meio)", resumo(a) + " vs " + resumo(b));
     }
 
     if (argc > 1) {   // modo desempenho: ./teste_motor perf <animais> <dias>
