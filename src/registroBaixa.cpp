@@ -5,21 +5,21 @@ RegistroBaixa::RegistroBaixa(std::string idAnimal, std::string tipoAnimal, TipoB
     double valorRecebido, double custoInvestido, int diaBaixa)
     :idAnimal_(idAnimal), tipoAnimal_(tipoAnimal), tipoBaixa_(tipoBaixa),
     valorRecebido_(valorRecebido), custoInvestido_(custoInvestido), diaBaixa_(diaBaixa) {
-        
+
     // morte nao gera dinheiro
     if (tipoBaixa_ == MORTE) {
         valorRecebido_ = 0;
     }
 }
 
-std::string RegistroBaixa::get_IdAnimal() const{ 
-    return idAnimal_; 
+std::string RegistroBaixa::get_IdAnimal() const{
+    return idAnimal_;
 }
 std::string RegistroBaixa::get_TipoAnimal() const{
-    return tipoAnimal_; 
+    return tipoAnimal_;
 }
 TipoBaixa RegistroBaixa::get_TipoBaixa() const{
-    return tipoBaixa_; 
+    return tipoBaixa_;
 }
 double RegistroBaixa::get_ValorRecebido() const{
     return valorRecebido_; }

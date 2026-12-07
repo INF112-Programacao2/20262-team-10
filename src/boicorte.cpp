@@ -48,7 +48,7 @@ bool Boicorte::obterRazaoProducao(double& razao) const {
 void Boicorte::setrendimentoCarcaca(double r) {
     if (r < 0.0) throw std::invalid_argument("O rendimento de carcaca nao pode ser negativo!");
     if (r > 1.0 && r <= 100.0) {
-        rendimentoCarcaca = r / 100.0; 
+        rendimentoCarcaca = r / 100.0;
     } else if (r <= 1.0) {
         rendimentoCarcaca = r;
     } else {

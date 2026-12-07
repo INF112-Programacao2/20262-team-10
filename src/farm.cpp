@@ -2077,7 +2077,7 @@ void Farm::realizarCobertura(const std::string& idMacho, const std::string& idFe
     registrarAncestralDeAnimal(touro, "ativo");
 }
 
-std::string Farm::registrarNascimento(const std::string& idFemea, const std::string& nomeArea, char sexo, double peso, std::string id){
+std::string Farm::registrarNascimento(const std::string& idFemea, const std::string& nomeArea, char sexo, double peso, std::string id, bool silencioso){
     if (sexo != 'M' && sexo != 'F') throw std::invalid_argument("Sexo invalido!");
     if (peso <= 0) throw std::invalid_argument("Peso invalido!");
 
@@ -2129,7 +2129,7 @@ std::string Farm::registrarNascimento(const std::string& idFemea, const std::str
         filhote->calcularScoreBase();
         filhote->recalcularScoreGenetico(qtdAnc, ajusteAnc);
 
-        destino->adicionarAnimal(filhote);
+        destino->adicionarAnimal(filhote, silencioso);
         inseridoNaArea = true;
 
         mae->parir();
@@ -2880,7 +2880,7 @@ void Farm::aplicarEventosDoDia(EventosRebanho& eventos, bool completouMes) {
             areaNascimento = q->getAreaOrigem(mae->getId());
             if (buscarArea(areaNascimento) == nullptr) continue; // sem area de origem: o parto espera a alta
         }
-        registrarNascimento(mae->getId(), areaNascimento, sexoDoProximoFilho(mae), PESO_NASCIMENTO_SIMULADO);
+        registrarNascimento(mae->getId(), areaNascimento, sexoDoProximoFilho(mae), PESO_NASCIMENTO_SIMULADO, "", true);
         eventos.partos++;
     }
 
@@ -3008,7 +3008,7 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
                               + consumoDia.recria * ajuste.precoOriginal("Racao Recria");
 
         //quarentena: so as fichas andam (a carencia ja avancou acima, em Animal::avancarUmDia)
-         for (int i = 0; i < qtdAreas; i++) {
+        for (int i = 0; i < qtdAreas; i++) {
             AreaQuarentena* quarentena = dynamic_cast<AreaQuarentena*>(area[i]);
             if (quarentena != nullptr) {
                 quarentena->avancarDia();

@@ -41,7 +41,7 @@ std::string User::gerarHash(const std::string& senha) {
     return std::to_string(hasher(senha));
 }
 
-User::User(std::string log, std::string senha, 
+User::User(std::string log, std::string senha,
     std::string nom, std::string perfil) {
     login = log;
     senhaHash = gerarHash(senha);
@@ -273,7 +273,7 @@ bool User::consultarCotacaoDolar(double& cotacao) {
     if (!arquivo.is_open()) {
         return false;
     }
-    
+
     std::string linha;
     std::string conteudoCompleto = "";
     while (std::getline(arquivo, linha)) {
@@ -287,14 +287,14 @@ bool User::consultarCotacaoDolar(double& cotacao) {
         return false;
     }
     // Pula os caracteres da chave para chegar no início do número
-    posInicial += chave.length(); 
-    
+    posInicial += chave.length();
+
     // Encontra onde o número termina (a próxima aspa)
-    size_t posFinal = conteudoCompleto.find("\"", posInicial); 
+    size_t posFinal = conteudoCompleto.find("\"", posInicial);
     if (posFinal == std::string::npos) {
         return false;
     }
-    
+
     // Recorta o texto do número e converte para double
     try {
         double valor = std::stod(conteudoCompleto.substr(posInicial, posFinal - posInicial));
@@ -327,7 +327,7 @@ void User::atualizarCotacaoArroba() {
     system("curl -s --max-time 5 \"https://agrodocai.com.br/api/v1/cotacao\" > ./data/cotacao_boi.txt");
 #endif
 
-    std::ifstream arquivo("./data/cotacao_boi.txt"); 
+    std::ifstream arquivo("./data/cotacao_boi.txt");
     if (!arquivo.is_open()) {
         throw std::runtime_error("Falha ao abrir ou criar o arquivo");
     }
@@ -346,19 +346,19 @@ void User::atualizarCotacaoArroba() {
     if (posInicial != std::string::npos) {
         // Pula os caracteres da chave para chegar no início do número
         posInicial += chave.length();
-        
+
         //pula espacos em branco
         while (posInicial < conteudoCompleto.length() && std::isspace(conteudoCompleto[posInicial])) {
             posInicial++;
         }
 
         size_t posFinal = conteudoCompleto.find(",", posInicial);
-        
+
         //npos significa final da string
         if (posFinal != std::string::npos) {
             std::string valorStr = conteudoCompleto.substr(posInicial, posFinal - posInicial);
-            
-            this->precoArrobaBoi = std::stod(valorStr); 
+
+            this->precoArrobaBoi = std::stod(valorStr);
         }
     }
 
@@ -368,20 +368,20 @@ void User::atualizarCotacaoArroba() {
     if (posVaca != std::string::npos) {
         posVaca += chaveVaca.length();
         while (posVaca < conteudoCompleto.length() && std::isspace(conteudoCompleto[posVaca])) posVaca++;
-        
+
         size_t posFinalVaca = conteudoCompleto.find(",", posVaca);
         if (posFinalVaca == std::string::npos) { // Caso seja o último item do JSON
             posFinalVaca = conteudoCompleto.find("}", posVaca);
         }
-        
+
         if (posFinalVaca != std::string::npos) {
             std::string valorStr = conteudoCompleto.substr(posVaca, posFinalVaca - posVaca);
-            this->precoArrobaVaca = std::stod(valorStr); 
+            this->precoArrobaVaca = std::stod(valorStr);
         }
     }
 
     // Validações
-    if (this->precoArrobaBoi <= 0 || this->precoArrobaVaca <= 0) { 
+    if (this->precoArrobaBoi <= 0 || this->precoArrobaVaca <= 0) {
         std::cout << "\nNao foi possivel atualizar as cotacoes da arroba.\n";
     } else {
         std::cout << "\nCotacoes da arroba atualizadas:\n";

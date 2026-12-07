@@ -1,4 +1,4 @@
- #include "areaQuarentena.hpp"
+#include "areaQuarentena.hpp"
 
 #include <iostream>
 #include <iomanip>
@@ -151,7 +151,7 @@ void AreaQuarentena::avancarDia(){
         }
     }
 
-     //a carencia NAO avanca aqui: o Farm ja chama Animal::avancarUmDia de todos os animais
+    //a carencia NAO avanca aqui: o Farm ja chama Animal::avancarUmDia de todos os animais
 }
 
 bool AreaQuarentena::prontoAlta(std::string idAnimal) const{
@@ -229,9 +229,9 @@ double AreaQuarentena::estimativaPrejuizoIsolamento(){
     return total;
 }
 
-      double AreaQuarentena::calcularFatorSuperlotacao() const{
-      return 1.0;
-      }
+double AreaQuarentena::calcularFatorSuperlotacao() const{
+    return 1.0;
+}
 
 //custo economico diario: gasto real da area + receita que os animais deixaram de gerar
 double AreaQuarentena::custoDiario(double precoLeite, SacaRacao** relatorioRacoes){

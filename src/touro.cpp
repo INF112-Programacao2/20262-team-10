@@ -28,7 +28,7 @@ double Touro:: getValorDoseSemen()const {return valorDoseSemen;}
 int Touro:: getDosesEstoque()const {return dosesEstoque;}
 int Touro:: getQtdCoberturas()const {return qtdCoberturas;}
 std::string Touro::getTipo() const {return "touro";}
-bool Touro::podeSerPromovido() const {return false;} 
+bool Touro::podeSerPromovido() const {return false;}
 
 // so o touro jovem (< 24 meses) ainda engorda; adulto mantem o peso
 void Touro::avancarUmDia(bool completouMes) {

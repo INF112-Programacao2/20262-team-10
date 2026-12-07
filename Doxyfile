@@ -1,0 +1,55 @@
+# Configuracao do Doxygen do FarmManager (INF 112 - UFV)
+# Gerar a documentacao:  make docs   (ou: doxygen Doxyfile)
+# Resultado: docs/doxygen/html/index.html
+# Opcoes nao listadas aqui usam o padrao do Doxygen.
+
+#---------------------------------------------------------------------------
+# Projeto
+#---------------------------------------------------------------------------
+PROJECT_NAME           = "FarmManager"
+PROJECT_BRIEF          = "Sistema de gestao zootecnica, financeira e genealogica de fazenda em C++17"
+OUTPUT_DIRECTORY       = docs/doxygen
+OUTPUT_LANGUAGE        = Brazilian
+INPUT_ENCODING         = UTF-8
+
+#---------------------------------------------------------------------------
+# O que entra na documentacao
+#---------------------------------------------------------------------------
+INPUT                  = README.md include src
+FILE_PATTERNS          = *.hpp *.cpp *.md
+RECURSIVE              = NO
+USE_MDFILE_AS_MAINPAGE = README.md
+# documenta tudo o que e publico, mesmo o que nao tem comentario (sobrescritas herdam o comentario da base)
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = YES
+EXTRACT_ANON_NSPACES   = NO
+INHERIT_DOCS           = YES
+JAVADOC_AUTOBRIEF      = NO
+SORT_MEMBER_DOCS       = NO
+DISTRIBUTE_GROUP_DOC   = NO
+
+#---------------------------------------------------------------------------
+# Saida
+#---------------------------------------------------------------------------
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_TREEVIEW      = YES
+GENERATE_LATEX         = NO
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+
+#---------------------------------------------------------------------------
+# Diagramas (precisam do Graphviz; sem ele o Doxygen gera so o texto)
+#---------------------------------------------------------------------------
+HAVE_DOT               = NO
+CLASS_GRAPH            = YES
+COLLABORATION_GRAPH    = YES
+
+#---------------------------------------------------------------------------
+# Avisos
+#---------------------------------------------------------------------------
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES

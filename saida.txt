@@ -1,91 +1,100 @@
 === EXECUCAO HEADLESS ===
 Arquivo de entrada: entrada.txt
 
-[OK] Usuario autenticado: Fazendairo
-[OK] Fazenda carregada: FazendaTeste
-Importando arquivo '/tmp/farmmanager_headless_1796578785789017135_3.txt', aguarde...
+[OK] Usuario criado para execucao: Fazendeiro
+[OK] Fazenda criada: FazendaTeste
 Recalculando scores geneticos... Concluido!
-Importacao concluida! Areas criadas: 0 | Animais importados: 0
-Importando arquivo '/tmp/farmmanager_headless_1796578785789478455_4.txt', aguarde...
+Importacao concluida! Areas criadas: 1 | Animais importados: 0
+Recalculando scores geneticos... Concluido!
+Importacao concluida! Areas criadas: 0 | Animais importados: 1
+Recalculando scores geneticos... Concluido!
+Importacao concluida! Areas criadas: 0 | Animais importados: 1
+Recalculando scores geneticos... Concluido!
+Importacao concluida! Areas criadas: 0 | Animais importados: 1
 Recalculando scores geneticos... Concluido!
 Importacao concluida! Areas criadas: 0 | Animais importados: 1
 
-Atualizando cotacao do dolar na API...
-
-Cotacao do dolar atualizada:
-  Dolar atual: R$ 5.7034
+Consultando a cotacao do dolar na API...
+Nao foi possivel consultar o dolar. Simulando sem reajuste da racao.
 
 =================== AVANCO DE TEMPO CONCLUIDO ===================
-Periodo simulado: dia 120 -> dia 150 (30 dias)
+Periodo simulado: dia 0 -> dia 30 (30 dias)
 
 --- FINANCEIRO ---
-Receita do periodo:   R$ 592.21
-Gasto do periodo:     R$ 1202.02
-Resultado liquido:    R$ -609.81
-Caixa: R$ -2439.25 -> R$ -3049.06
-Resultado diario no ultimo dia: R$ -22.17/dia
+Receita do periodo (leite): R$ 1080.00
+Gasto do periodo:           R$ 2942.62
+Resultado de caixa:         R$ -1862.62
+Valorizacao do rebanho (ganho de peso, vira dinheiro so na venda): R$ 850.25
+Caixa: R$ 0.00 -> R$ -1862.62
+Resultado diario no ultimo dia: R$ -63.93/dia
 ALERTA: caixa negativo e operacao diaria sem lucro. Revise o rebanho e a lotacao.
 
 --- CONSUMO DE RACAO NO PERIODO ---
 Sacas de Racao Engorda: 8.59
-Sacas de Racao Avulsa:  0.00
+Sacas de Racao Avulsa:  22.50
 Sacas de Racao Recria:  0.00
-Custo total de racao:   R$ 1202.02
+Custo total de racao:   R$ 2552.02
 
 --- DOLAR ---
-Cotacao de referencia (cadastro): R$ 5.7034
-Cotacao atualizada (API):         R$ 5.7034 (+0.00%)
-Preco da racao reajustado em 0.00% (participacao do dolar: 100.00%)
-Efeito do dolar na racao no periodo: R$ 0.00 (custo sem reajuste: R$ 1202.02)
-Caixa final em US$: -534.60 | Resultado do periodo em US$: -106.92
+Cotacao do dolar indisponivel: custos simulados SEM ajuste cambial.
+
+--- EVENTOS DO REBANHO ---
+Partos: 0 | Coberturas: 1 | Desmames: 1 | Promocoes: 0
+Bois vendidos na meta de abate: 0 (R$ 0.00, ja somados ao caixa)
 
 --- REBANHO ---
-Animais: 1 -> 1
-Peso medio: 420.00 kg -> 462.00 kg
-Idade media: 24.00 -> 25.00 meses
+Animais: 4 -> 4
+Peso medio: 467.50 kg -> 483.25 kg
+Idade media: 26.50 -> 27.50 meses
 
 --- PASTOS ---
 Nenhum pasto mudou de estado.
 
 --- LINHA DO TEMPO ---
 Dia          Caixa (R$)    Resultado (R$)  Peso medio   Animais    Lotados  Degradados
-122            -2476.33            -37.09      422.80         1          0           0
-125            -2532.92            -93.67      427.00         1          0           0
-127            -2571.28           -132.03      429.80         1          0           0
-130            -2629.78           -190.53      434.00         1          0           0
-132            -2669.41           -230.17      436.80         1          0           0
-135            -2729.82           -290.57      441.00         1          0           0
-137            -2770.73           -331.48      443.80         1          0           0
-140            -2833.05           -393.80      448.00         1          0           0
-142            -2875.23           -435.98      450.80         1          0           0
-145            -2939.46           -500.21      455.00         1          0           0
-147            -2982.92           -543.67      457.80         1          0           0
-150            -3049.06           -609.81      462.00         1          0           0
+2               -120.61           -120.61      468.55         4          0           0
+5               -302.47           -302.47      470.12         4          0           0
+7               -424.36           -424.36      471.17         4          0           0
+10              -608.13           -608.13      472.75         4          0           0
+12              -731.29           -731.29      473.80         4          0           0
+15              -916.98           -916.98      475.37         4          0           0
+17             -1041.41          -1041.41      476.42         4          0           0
+20             -1229.01          -1229.01      478.00         4          0           0
+22             -1354.71          -1354.71      479.05         4          0           0
+25             -1544.22          -1544.22      480.62         4          0           0
+27             -1671.20          -1671.20      481.67         4          0           0
+30             -1862.62          -1862.62      483.25         4          0           0
 ================================================================
 
 --- Relatorio da Fazenda: FazendaTeste (Vicosa) ---
-Dia atual: 150
-Total de animais: 1 (Vacas: 0 | Touros: 0 | Bois de corte: 1 | Bezerros: 0)
+Dia atual: 30
+Total de animais: 4 (Vacas: 1 | Touros: 1 | Bois de corte: 1 | Bezerros: 1)
 
 Financeiro diario:
-  Receita: R$ 19.74
-  Gasto:   R$ 42.04
-  Lucro:   R$ -22.30
+  Receita (leite, entra no caixa): R$ 36.00
+  Gasto:                           R$ 96.62
+  Lucro de caixa:                  R$ -60.62
+  Valorizacao do rebanho (ganho de peso, fora do caixa): R$ 28.34
 
 Consumo de racao (diario / estimativa 30 dias):
   Engorda: 0.30 sacos/dia (9.01 sacos/mes)
-  Avulsa:  0.00 sacos/dia (0.00 sacos/mes)
-  Recria:  0.00 sacos/dia (0.00 sacos/mes)
+  Avulsa:  0.75 sacos/dia (22.50 sacos/mes)
+  Recria:  0.12 sacos/dia (3.59 sacos/mes)
+
+--- ALERTAS ---
+ALERTA: caixa negativo (R$ -1862.62).
+ALERTA: operacao diaria no prejuizo (R$ -60.62/dia).
 
 --- Caixa e Break-Even ---
 
 Financeiro diario (ritmo atual):
-  Receita diaria: R$ 19.74
-  Gasto diario:   R$ 42.04
-  Lucro/prejuizo diario liquido: R$ -22.30
+  Receita diaria (leite): R$ 36.00
+  Gasto diario:   R$ 96.62
+  Lucro/prejuizo diario de caixa: R$ -60.62
+  Valorizacao diaria do rebanho (ganho de peso; vira dinheiro so na venda): R$ 28.34
 
 Caixa e acumulados:
-  Saldo em caixa: R$ -3049.06
+  Saldo em caixa: R$ -1862.62
   Total recebido em vendas: R$ 0.00
   Prejuizo acumulado em mortes: R$ 0.00
   Total de baixas: 0
@@ -96,10 +105,16 @@ Situacao: Operacao diaria no prejuizo, nao tem como empatar o caixa assim.
 Baixas registradas:
   Nenhuma baixa registrada.
 
-=== TOP 1 ANIMAIS POR SCORE GENETICO (Total no rebanho: 1) ===
-#1 | ID: BC5006 | Tipo: boicorte | Area: Pasto1 | Peso: 462.00 kg | Idade: 25m | Filhos: 0 | Score: 34.64 (base: 42.64) | Valor venda: R$ 6524.80
+=== TOP 4 ANIMAIS POR SCORE GENETICO (Total no rebanho: 4) ===
+#1 | ID: TR1 | Tipo: touro | Area: Pasto1 | Peso: 800.00 kg | Idade: 41m | Filhos: 0 | Score: 45.49 (base: 53.49) | Valor venda: R$ 10116.01
+#2 | ID: BC3 | Tipo: boicorte | Area: Pasto1 | Peso: 462.00 kg | Idade: 25m | Filhos: 0 | Score: 34.64 (base: 42.64) | Valor venda: R$ 6524.80
+#3 | ID: BZ4 | Tipo: bezerro | Area: Pasto1 | Peso: 171.00 kg | Idade: 7m | Filhos: 0 | Score: 29.49 (base: 37.49) | Valor venda: R$ 1971.95
+#4 | ID: VC2 | Tipo: vaca | Area: Pasto1 | Peso: 500.00 kg | Idade: 37m | Filhos: 0 | Score: 17.61 (base: 25.61) | Valor venda: R$ 8523.45
 
-=== TOP 1 ANIMAIS POR VALOR DE VENDA SUGERIDO (Total no rebanho: 1) ===
-#1 | ID: BC5006 | Tipo: boicorte | Area: Pasto1 | Peso: 462.00 kg | Idade: 25m | Filhos: 0 | Valor venda: R$ 6524.80 | Score: 34.64
+=== TOP 4 ANIMAIS POR VALOR DE VENDA SUGERIDO (Total no rebanho: 4) ===
+#1 | ID: TR1 | Tipo: touro | Area: Pasto1 | Peso: 800.00 kg | Idade: 41m | Filhos: 0 | Valor venda: R$ 10116.01 | Score: 45.49
+#2 | ID: VC2 | Tipo: vaca | Area: Pasto1 | Peso: 500.00 kg | Idade: 37m | Filhos: 0 | Valor venda: R$ 8523.45 | Score: 17.61
+#3 | ID: BC3 | Tipo: boicorte | Area: Pasto1 | Peso: 462.00 kg | Idade: 25m | Filhos: 0 | Valor venda: R$ 6524.80 | Score: 34.64
+#4 | ID: BZ4 | Tipo: bezerro | Area: Pasto1 | Peso: 171.00 kg | Idade: 7m | Filhos: 0 | Valor venda: R$ 1971.95 | Score: 29.49
 
-[SUCESSO] Execucao headless concluida. Dia atual: 150
+[SUCESSO] Execucao headless concluida. Dia atual: 30

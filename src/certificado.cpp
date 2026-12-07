@@ -14,7 +14,7 @@
 #include <system_error>
 
 namespace {
-    const int LIMITE_GERACOES = 20;               
+    const int LIMITE_GERACOES = 20;
     const char* const PASTA_PADRAO = "./certificados";
 
     std::string rotuloGeracao(int nivel, const std::string& lado) {

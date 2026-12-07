@@ -5,3 +5,7 @@ geradorTeste.py
 gui_local/
 data/*.txt
 RELATORIO_ALGORITMOS.md
+# documentacao gerada pelo Doxygen (make docs)
+docs/doxygen/
+# certificados emitidos pelo programa
+certificados/

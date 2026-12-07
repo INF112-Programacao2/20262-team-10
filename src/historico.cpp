@@ -17,19 +17,19 @@ HistoricoSanitario::~HistoricoSanitario(){
     }
 
     delete[] registros_;
-        
+
 }
 
 void HistoricoSanitario::aumentarCapacidade(){
     int novaCapacidade = (capacidadeTotal_*2);
-   
+
     RegistroSanitario** novosRegistros = new RegistroSanitario*[novaCapacidade];
 
     for(int i=0; i<quantidadeAtual_; i++){
         novosRegistros[i] = registros_[i];
     }
 
-    delete[] registros_; 
+    delete[] registros_;
     registros_ = novosRegistros;
     capacidadeTotal_ = novaCapacidade;
 }
@@ -73,16 +73,16 @@ int HistoricoSanitario::achaUltimoDia(const std::string& nomeMedicamento) const{
 }
 
 void HistoricoSanitario::avancarDia(){
-   for (int i=0; i<quantidadeAtual_; i++){
-       registros_[i]->avancarDia();
-   }
+    for (int i=0; i<quantidadeAtual_; i++){
+        registros_[i]->avancarDia();
+    }
 }
 
 bool HistoricoSanitario::emCarencia() const{
-  for (int i=0; i<quantidadeAtual_; i++) {
-       if (registros_[i]->emCarencia()) return true;
-   }
-   return false;
+    for (int i=0; i<quantidadeAtual_; i++) {
+        if (registros_[i]->emCarencia()) return true;
+    }
+    return false;
 }
 
 bool HistoricoSanitario::podeAplicar(const Medicamento& medicamento, int dia) const{
@@ -102,23 +102,23 @@ bool HistoricoSanitario::podeAplicar(const Medicamento& medicamento, int dia) co
     //dose unica ja aplicada
     if(medicamento.get_Intervalo() == 0){
         return false;
-    } 
+    }
 
     return (dia - ultimoDia) >= medicamento.get_Intervalo();
 }
 
 int HistoricoSanitario::contarPorCategoria(CategoriaMedicamento categoria) const{
-   int total = 0;
-   for (int i=0; i<quantidadeAtual_; i++) {
-       if (registros_[i]->get_Categoria() == categoria) {
-           total++;
-       }
-   }
-   return total;
+    int total = 0;
+    for (int i=0; i<quantidadeAtual_; i++) {
+        if (registros_[i]->get_Categoria() == categoria) {
+            total++;
+        }
+    }
+    return total;
 }
 
 int HistoricoSanitario::contVacinas() const{
-   return contarPorCategoria(VACINA);
+    return contarPorCategoria(VACINA);
 }
 
 
@@ -127,37 +127,37 @@ int HistoricoSanitario::contVacinas() const{
 //implementação dos getters
 
 double HistoricoSanitario::get_CustoTotal() const{
-   double total = 0;
-   for (int i=0; i<quantidadeAtual_; i++){
-       total += registros_[i]->get_Custo();
-   }
-   return total;
+    double total = 0;
+    for (int i=0; i<quantidadeAtual_; i++){
+        total += registros_[i]->get_Custo();
+    }
+    return total;
 }
 
 int HistoricoSanitario::get_QuantidadeAtual() const{
-   return quantidadeAtual_;
+    return quantidadeAtual_;
 }
 
 double HistoricoSanitario::get_CustoNoPeriodo(int diaInicial, int diaFinal) const{
-   double total = 0;
-   for (int i=0; i<quantidadeAtual_; i++){
-       if (registros_[i]->get_DiaAplic() >= diaInicial && registros_[i]->get_DiaAplic() <= diaFinal){
+    double total = 0;
+    for (int i=0; i<quantidadeAtual_; i++){
+        if (registros_[i]->get_DiaAplic() >= diaInicial && registros_[i]->get_DiaAplic() <= diaFinal){
 
-           total += registros_[i]->get_Custo();
-       }
-   }
-   return total;
+            total += registros_[i]->get_Custo();
+        }
+    }
+    return total;
 }
 
 
 int HistoricoSanitario::get_DiasCarenciaRestantes() const{
-  int maior = 0;
-   for (int i=0; i<quantidadeAtual_; i++){
-       if (registros_[i]->get_DiasCarenciaRestantes() >maior){
-           maior = registros_[i]->get_DiasCarenciaRestantes();
-       }
-   }
-   return maior;
+    int maior = 0;
+    for (int i=0; i<quantidadeAtual_; i++){
+        if (registros_[i]->get_DiasCarenciaRestantes() >maior){
+            maior = registros_[i]->get_DiasCarenciaRestantes();
+        }
+    }
+    return maior;
 }
 
 
@@ -165,17 +165,17 @@ int HistoricoSanitario::get_DiasCarenciaRestantes() const{
 //prototipo exibir
 
 void HistoricoSanitario::exibir() const{
-   if (quantidadeAtual_ == 0) {
-       std::cout << "Nenhum medicamento registrado." << std::endl;
-       return;
-   }
-   for (int i=0; i<quantidadeAtual_; i++){
-       std::cout << registros_[i]->get_nomeMedicamento()
-                 << " (" << registros_[i]->get_Tipo() << ")"
-                 << " | dose " << registros_[i]->get_NumeroDose()
-                 << " | dia " << registros_[i]->get_DiaAplic()
-                 << " | custo R$ " << registros_[i]->get_Custo()
-                 << " | carencia restante: " << registros_[i]->get_DiasCarenciaRestantes()
+    if (quantidadeAtual_ == 0) {
+        std::cout << "Nenhum medicamento registrado." << std::endl;
+        return;
+    }
+    for (int i=0; i<quantidadeAtual_; i++){
+        std::cout << registros_[i]->get_nomeMedicamento()
+                  << " (" << registros_[i]->get_Tipo() << ")"
+                  << " | dose " << registros_[i]->get_NumeroDose()
+                  << " | dia " << registros_[i]->get_DiaAplic()
+                  << " | custo R$ " << registros_[i]->get_Custo()
+                  << " | carencia restante: " << registros_[i]->get_DiasCarenciaRestantes()
                  << " dia(s)" << std::endl;
-   }
+    }
 }

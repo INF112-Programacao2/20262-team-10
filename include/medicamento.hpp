@@ -3,16 +3,25 @@
 
 #include <string>
 
-// Categorias de medicamento
+/**
+ * @file medicamento.hpp
+ * @brief Medicamentos que podem ser aplicados nos animais.
+ */
+
+/**
+ * @brief Categorias de medicamento.
+ */
 enum CategoriaMedicamento {
-    VACINA,
-    ANTIBIOTICO,
-    VERMIFUGO,
-    ANTI_INFLAMATORIO,
-    OUTRO
+    VACINA,            ///< vacina (conta no total de vacinas do animal)
+    ANTIBIOTICO,       ///< antibiotico
+    VERMIFUGO,         ///< vermifugo
+    ANTI_INFLAMATORIO, ///< anti-inflamatorio
+    OUTRO              ///< qualquer outro tipo
 };
 
-// Descreve um medicamento, seu custo e sua carencia
+/**
+ * @brief Descreve um medicamento, seu custo e sua carencia.
+ */
 class Medicamento {
     private:
         std::string nome_;
@@ -22,19 +31,31 @@ class Medicamento {
         int diasCarencia_;     // dias de carencia apos a aplicacao
 
     public:
+        /**
+         * @brief Cria um medicamento validando os dados.
+         * @param nome nome do medicamento (nao pode ser vazio)
+         * @param categoria categoria do medicamento
+         * @param intervaloDoses dias minimos entre doses (0 = dose unica)
+         * @param custo custo por dose em reais (nao negativo)
+         * @param diasCarencia dias de carencia apos cada aplicacao (nao negativo)
+         * @throw std::invalid_argument se algum valor for invalido
+         */
         Medicamento(std::string nome, CategoriaMedicamento categoria, int intervaloDoses, double custo, int diasCarencia);
 
-        //getters
-        std::string get_Nome() const;
-        std::string get_Tipo() const;       
-        
-        //categoria p/ texto
-        CategoriaMedicamento get_Categoria() const;
+        /** @name Getters */
+        ///@{
+        std::string get_Nome() const;                ///< nome do medicamento
+        std::string get_Tipo() const;                ///< categoria em texto (ex.: "Vacina")
+        CategoriaMedicamento get_Categoria() const;  ///< categoria do medicamento
+        int get_Intervalo() const;                   ///< dias entre doses (0 = dose unica)
+        double get_custo() const;                    ///< custo por dose em reais
+        int get_diasCarencia() const;                ///< dias de carencia apos a aplicacao
+        ///@}
 
-        int get_Intervalo() const;
-        double get_custo() const;
-        int get_diasCarencia() const;
-
+        /**
+         * @brief Indica se o medicamento e uma vacina.
+         * @return true se a categoria for VACINA
+         */
         bool ehVacina() const;
 
 };

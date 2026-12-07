@@ -1403,7 +1403,7 @@ void menuQuarentena(Farm* fazendaAtual, bool& alterou){
         if (opcao == 1) {
             if (fazendaAtual->buscarAreaQuarentena() != nullptr){
                 std::cout << "Ja existe uma area de quarentena nesta fazenda.\n";
-            } 
+            }
             else{
                 std::string nomeArea, crmv;
                 double hectares;

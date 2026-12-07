@@ -53,7 +53,7 @@ Animal::Animal(std::string id, char s, double p)
 }
 
 // inicializador overload
-//o construtor e automaticamente selecionado pela quantidade de parametros 
+//o construtor e automaticamente selecionado pela quantidade de parametros
 //para animais comprados, promovidos, importados
 Animal::Animal(std::string id, char s, double p, int iM, int qtdF,
                int qtdV, std::string *filhosIniciais)
@@ -126,8 +126,8 @@ void Animal::setValorVendaSugerido(double valor)
     valorVendaSugerido = valor;
 }
 
-void Animal::setQuarentena(bool estaEmQuarentena){ 
-    EmQuarentena = estaEmQuarentena; 
+void Animal::setQuarentena(bool estaEmQuarentena){
+    EmQuarentena = estaEmQuarentena;
 }
 
 
@@ -416,32 +416,32 @@ bool Animal::carregarBase(std::ifstream &in)
 }
 
 
-    HistoricoSanitario& Animal::getHistorico(){
-        if (historico == nullptr) historico = new HistoricoSanitario();
-        return *historico;
-    }
+HistoricoSanitario& Animal::getHistorico(){
+    if (historico == nullptr) historico = new HistoricoSanitario();
+    return *historico;
+}
 
-    bool Animal::aplicarMedicamento(const Medicamento& m, int dia){
-        if (getHistorico().registrarMedicamento(m, dia)==false) 
+bool Animal::aplicarMedicamento(const Medicamento& m, int dia){
+    if (getHistorico().registrarMedicamento(m, dia)==false)
         return false;
 
-        if (m.ehVacina()) qtdVacinas++;
-        return true;
-    }
+    if (m.ehVacina()) qtdVacinas++;
+    return true;
+}
 
-    bool Animal::emCarencia() const{
-        return historico != nullptr and historico->emCarencia();
-    }
+bool Animal::emCarencia() const{
+    return historico != nullptr and historico->emCarencia();
+}
 
-    void Animal::avancarDiaSanitario(){
-        if (historico != nullptr) historico->avancarDia();
-    }
+void Animal::avancarDiaSanitario(){
+    if (historico != nullptr) historico->avancarDia();
+}
 
-    void Animal::transferirHistoricoDe(Animal& outro){
-        if (this == &outro) 
+void Animal::transferirHistoricoDe(Animal& outro){
+    if (this == &outro)
         return;
 
-        delete historico;
-        historico = outro.historico;
-        outro.historico = nullptr;
+    delete historico;
+    historico = outro.historico;
+    outro.historico = nullptr;
 }

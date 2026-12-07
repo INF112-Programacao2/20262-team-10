@@ -1,8 +1,12 @@
-USUARIO operador senha123 Fazendairo administrador
+# Exemplo do modo headless (veja a secao "Modo Headless" do README)
+# Cria um usuario para o processamento em lote (login, senha, nome, perfil)
+USUARIO operador senha123 Fazendeiro administrador
 FAZENDA FazendaTeste Vicosa
 AREA Pasto1 bom 10
+ANIMAL Pasto1 touro AUTO 800 40 50
+ANIMAL Pasto1 vaca AUTO 500 36 1 12.5
 ANIMAL Pasto1 boicorte AUTO 420 24 1 0.55
+ANIMAL Pasto1 bezerro AUTO F 150 6 0
 SIMULAR 30
 RELATORIOS
 FIM
-

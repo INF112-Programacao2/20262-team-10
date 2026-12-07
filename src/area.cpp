@@ -141,7 +141,7 @@ double Area::calcularFatorSuperlotacao() const {
     return (fator > FATOR_MAXIMO_SUPERLOTACAO) ? FATOR_MAXIMO_SUPERLOTACAO : fator;
 }
 
-// desgaste do pasto (motor do tempo) 
+// desgaste do pasto (motor do tempo)
 namespace {
     const double PONTOS_PARA_DEGRADAR = 60.0;  // ~60 dias de lotacao 100%+ para o pasto cair um nivel
     const double FATOR_MAXIMO_DESGASTE = 3.0;  // lotacao acima de 300% nao acelera mais o desgaste

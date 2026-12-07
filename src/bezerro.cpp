@@ -19,7 +19,7 @@ Bezerro::Bezerro(std::string id, char s, double p) : Animal(id, s, p) {
 
 Bezerro::Bezerro() : Animal(), consumoLeiteLitros(0.0), ganhoPesoMedioDiario(0.0), idadeDesmameMeses(0), desmamado(false) {}
 
-Bezerro::Bezerro(std::string id, char s, double p, int iM, int qtdF, int qtdV, std::string* filhosIniciais, double cLL, double gPMD, int iDM, bool d) 
+Bezerro::Bezerro(std::string id, char s, double p, int iM, int qtdF, int qtdV, std::string* filhosIniciais, double cLL, double gPMD, int iDM, bool d)
 : Animal(id, s, p, iM, qtdF, qtdV, filhosIniciais), consumoLeiteLitros(cLL), ganhoPesoMedioDiario(gPMD), idadeDesmameMeses(iDM), desmamado(d) {
     ganhoMedioPeso = gPMD;
 }
@@ -261,7 +261,7 @@ Bezerro* Bezerro::carregarBezerro(std::string id) {
 void Bezerro::imprimirFichaParcial() const{
     std::cout << std::fixed << std::setprecision(2);
     std :: cout << "===Animal:" << getTipo() << "\n"
-    << "ID:" << _id << "\nSexo:" << sexo << "\nPeso:" << peso 
+    << "ID:" << _id << "\nSexo:" << sexo << "\nPeso:" << peso
     << "\nIdade:" << idadeMeses << "\nQtd filhos:" << qtdFilhos
     << "\nScore genetico:" << scoreGenetico
     << "\nValor venda sugerido: R$ " << valorVendaSugerido
