@@ -415,6 +415,9 @@ Arquivo de entrada: entrada.txt
 [OK] Fazenda criada: FazendaTeste
 Recalculando scores geneticos... Concluido!
 ...
+Consultando a cotacao do dolar na API...
+Dolar hoje: R$ 5.6872
+
 =================== AVANCO DE TEMPO CONCLUIDO ===================
 Periodo simulado: dia 0 -> dia 30 (30 dias)
 
@@ -427,8 +430,18 @@ Caixa: R$ 0.00 -> R$ -1862.62
 Resultado diario no ultimo dia: R$ -63.93/dia
 ALERTA: caixa negativo e operacao diaria sem lucro. Revise o rebanho e a lotacao.
 
+--- CONSUMO DE RACAO NO PERIODO ---
+Sacas de Racao Engorda: 8.59
+Sacas de Racao Avulsa:  22.50
+Sacas de Racao Recria:  0.00
+Custo total de racao:   R$ 2552.02
+
 --- DOLAR ---
-Cotacao do dolar indisponivel: custos simulados SEM ajuste cambial.
+Cotacao de referencia (cadastro): R$ 5.6872
+Cotacao atualizada (API):         R$ 5.6872 (+0.00%)
+Preco da racao reajustado em 0.00% (participacao do dolar: 100.00%)
+Efeito do dolar na racao no periodo: R$ 0.00 (custo sem reajuste: R$ 2552.02)
+Caixa final em US$: -327.51 | Resultado do periodo em US$: -327.51
 
 --- EVENTOS DO REBANHO ---
 Partos: 0 | Coberturas: 1 | Desmames: 1 | Promocoes: 0
@@ -442,7 +455,7 @@ Idade media: 26.50 -> 27.50 meses
 [SUCESSO] Execucao headless concluida. Dia atual: 30
 ```
 
-Em 30 dias a vaca foi coberta pelo touro e a bezerra foi desmamada sozinha. O caixa ficou negativo porque, nesse período, só o leite virou dinheiro; o ganho de peso aparece como valorização do rebanho. Sem internet a seção `--- DOLAR ---` mostra `Cotacao do dolar indisponivel` (como neste exemplo, gerado sem internet) e a simulação roda sem reajuste da ração; com internet, a seção `--- DOLAR ---` mostra a cotação e o efeito no custo da ração.
+Em 30 dias a vaca foi coberta pelo touro e a bezerra foi desmamada sozinha. O caixa ficou negativo porque, nesse período, só o leite virou dinheiro; o ganho de peso aparece como valorização do rebanho. Com internet, a simulação consulta o dólar e a seção `--- DOLAR ---` mostra a cotação e o efeito no custo da ração. Neste exemplo a variação é 0% porque o usuário `operador` acabou de ser criado: a primeira cotação da conta vira a referência dos preços de ração; nas simulações seguintes, a referência fica fixa e a variação do dólar reajusta a ração. Sem internet, a seção mostra `Cotacao do dolar indisponivel` e a simulação roda sem reajuste da ração.
 
 ---
 
