@@ -44,6 +44,7 @@ void SnapshotAncestral::setStatus(const std::string& s) { status_ = s; }
 void SnapshotAncestral::setIdPai(const std::string& idPai) { this->idPai = idPai; }
 void SnapshotAncestral::setIdMae(const std::string& idMae) { this->idMae = idMae; }
 
+// atualiza os dados ao sincronizar o animal
 void SnapshotAncestral::atualizarDados(double ultimoPeso, const std::string& status, double scoreBase,
                                        const std::string& idPai, const std::string& idMae, int ultimaIdadeMeses) {
     registrado_ = true;
@@ -55,6 +56,7 @@ void SnapshotAncestral::atualizarDados(double ultimoPeso, const std::string& sta
     if (!idMae.empty()) this->idMae = idMae;
 }
 
+// campos separados por espaco
 void SnapshotAncestral::escrever(std::ostream& out) const {
     char sexoFmt = (sexo_ == ' ' || sexo_ == '\0') ? '_' : sexo_;
     out << codificar(id_) << ' '
@@ -67,6 +69,7 @@ void SnapshotAncestral::escrever(std::ostream& out) const {
         << codificar(idMae);
 }
 
+// le os oito campos gravados por escrever
 bool SnapshotAncestral::ler(std::istream& in) {
     std::string idLido, statusLido, idPaiLido, idMaeLido;
     char sexoLido;

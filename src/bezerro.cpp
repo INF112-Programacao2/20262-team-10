@@ -8,6 +8,7 @@ namespace {
     const double PESO_MAXIMO_BEZERRO = 400.0;
 }
 
+// nascimento: mama e ganha peso ate o desmame
 Bezerro::Bezerro(std::string id, char s, double p) : Animal(id, s, p) {
     consumoLeiteLitros = 4.0;
     ganhoPesoMedioDiario = 0.7;
@@ -47,7 +48,6 @@ double Bezerro::calcularSacosDiarios(SacaRacao** relatorioRacao) const {
     return (peso * 0.028) / pesoSaco;
 }
 
-//gets
 double Bezerro::getConsumoLeiteLitros() const { return consumoLeiteLitros; }
 double Bezerro::getGanhoPesoMedioDiario() const { return ganhoPesoMedioDiario; }
 int Bezerro::getIdadeDesmameMeses() const { return idadeDesmameMeses; }
@@ -55,12 +55,10 @@ bool Bezerro::getDesmamado() const { return desmamado; }
 std::string Bezerro::getTipo() const { return "bezerro"; }
 bool Bezerro::podeSerPromovido() const { return atingiuIdadeAdulta(); }
 
-// o bezerro ganha o proprio ganho medio diario ate o teto de 400 kg
 void Bezerro::avancarUmDia(bool completouMes) {
     ganharPeso(ganhoPesoMedioDiario, PESO_MAXIMO_BEZERRO);
     Animal::avancarUmDia(completouMes);
 }
-//sets
 void Bezerro::setConsumoLeiteLitros(double c) {
     if (c < 0.0) throw std::invalid_argument("O consumo de leite nao pode ser negativo!");
     consumoLeiteLitros = c;
@@ -86,6 +84,7 @@ void Bezerro::setDesmamado(bool d) {
     }
 }
 
+// desmame a partir de 7 meses
 bool Bezerro::realizarDesmame() {
     if (desmamado) {
         std::cout << "Este bezerro ja foi desmamado aos " << idadeDesmameMeses << " meses.\n";
@@ -117,8 +116,9 @@ bool Bezerro::atingiuIdadeAdulta() const {
         return false;
     }
 }
+// mamando paga leite; desmamado paga racao de recria
 double Bezerro::calcularGastoDiario(double precoLeite, SacaRacao** relatorioRacao) {
-    if (!desmamado) { // por hora 1.5 e um custo fixo operacional puramente especulativo
+    if (!desmamado) {
         if (precoLeite <= 0.0) return 1.5;
         return (consumoLeiteLitros * precoLeite) + 1.5;
     }
@@ -136,10 +136,11 @@ double Bezerro::calcularGastoDiario(double precoLeite, SacaRacao** relatorioRaca
     return calcularSacosDiarios(relatorioRacao) * precoRacao;
 }
 
+// valorizacao pelo ganho de peso ate o teto
 double Bezerro::calcularReceitaDiaria(double valorMercado) {
     if (EmQuarentena) return 0.0;
-    if (peso >= PESO_MAXIMO_BEZERRO) return 0.0; // no teto nao ganha peso, entao nao valoriza
-    double agio = 0.05; // calculo com base na idade do animal ganho de peso diario
+    if (peso >= PESO_MAXIMO_BEZERRO) return 0.0;
+    double agio = 0.05;
     if(idadeMeses<=8) (sexo=='M') ? agio=0.22 : agio=0.15;
     else if(idadeMeses<=14) (sexo=='M') ? agio=0.12 : agio=0.08;
     return (ganhoPesoMedioDiario/30.0) * valorMercado * (1+agio);
@@ -157,7 +158,7 @@ double Bezerro::calcularValorVendaSugerido(double precoArroba, [[maybe_unused]] 
     return valorVendaSugerido;
 }
 
-// macho vira touro se o score for >=60, senao vira boi de corte
+// femea vira vaca; macho com score >= 60 vira touro
 std::string Bezerro::recomendarDestinoMaturidade() {
     const double SCORE_MINIMO_TOURO = 60.0;
     if(sexo=='F') return "vaca";

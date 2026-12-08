@@ -4,7 +4,6 @@
 #include <iomanip>
 #include <stdexcept>
 
-//custo fixo de isolamento por animal/dia em reais, pode ser alterado pelo setter
 static const double CUSTO_DIARIO_PADRAO = 25.0;
 
 static std::string codificarTextoFicha(const std::string& texto){
@@ -25,13 +24,13 @@ static std::string decodificarTextoFicha(const std::string& texto){
     return r;
 }
 
-//quanto maior o nivel de bioseguranca, mais caro e manter o animal isolado
 static double fatorBioseguranca(int nivel){
     if(nivel == 2) return 1.25;
     if(nivel == 3) return 1.5;
     return 1.0;
 }
 
+// area de isolamento com custo diario por animal
 AreaQuarentena::AreaQuarentena(std::string nome, double hectares, int nivelBioseguranca, std::string crmvResponsavel)
     :Area(nome, "intermediario", hectares), fichas_(nullptr), qtdFichas_(0), nivelBioseguranca_(nivelBioseguranca),
     crmvResponsavel_(crmvResponsavel), custoDiarioIsolamento_(CUSTO_DIARIO_PADRAO){
@@ -43,8 +42,6 @@ AreaQuarentena::AreaQuarentena(std::string nome, double hectares, int nivelBiose
 AreaQuarentena::~AreaQuarentena(){
     delete[] fichas_;
 }
-
-//metodos privados das fichas
 
 int AreaQuarentena::buscarFicha(const std::string& idAnimal) const{
     for(int i=0; i<qtdFichas_; i++){
@@ -76,7 +73,6 @@ void AreaQuarentena::removerFicha(int indice){
         throw std::out_of_range("Indice de ficha invalido!");
     }
 
-    //era a ultima ficha
     if(qtdFichas_ == 1){
         delete[] fichas_;
         fichas_ = nullptr;
@@ -98,8 +94,7 @@ void AreaQuarentena::removerFicha(int indice){
     qtdFichas_--;
 }
 
-//entrada, saida e passagem de dias
-
+// move o animal e desfaz tudo se a ficha falhar
 void AreaQuarentena::entradaEmQuarentena(Animal* a, Area* origem, std::string motivo, int dias, double receitaDiariaPerdida){
 
     if (a == nullptr) throw std::invalid_argument("Animal invalido para quarentena!");
@@ -118,7 +113,6 @@ void AreaQuarentena::entradaEmQuarentena(Animal* a, Area* origem, std::string mo
     ficha.diasRestantes_ = dias;
     ficha.receitaPerdidaDiaria_ = receitaDiariaPerdida;
 
-    //tira da origem e coloca aqui, o animal nunca fica em duas areas ao mesmo tempo
     Animal* extraido = origem->extrairAnimal(ficha.idAnimal_);
 
     try{
@@ -128,7 +122,6 @@ void AreaQuarentena::entradaEmQuarentena(Animal* a, Area* origem, std::string mo
         throw;
     }
 
-    //se a ficha falhar, desfaz tudo: o animal volta para a origem
     try{
         adicionarFicha(ficha);
     } catch (...) {
@@ -143,6 +136,7 @@ void AreaQuarentena::entradaEmQuarentena(Animal* a, Area* origem, std::string mo
               << " por " << dias << " dia(s). Motivo: " << motivo << std::endl;
 }
 
+// reduz os dias restantes de cada ficha
 void AreaQuarentena::avancarDia(){
 
     for(int i=0; i<qtdFichas_; i++){
@@ -151,7 +145,6 @@ void AreaQuarentena::avancarDia(){
         }
     }
 
-    //a carencia NAO avanca aqui: o Farm ja chama Animal::avancarUmDia de todos os animais
 }
 
 bool AreaQuarentena::prontoAlta(std::string idAnimal) const{
@@ -165,7 +158,7 @@ bool AreaQuarentena::prontoAlta(std::string idAnimal) const{
     return fichas_[indice].diasRestantes_ <= 0;
 }
 
-//o Farm deve pegar o getAreaOrigem antes de chamar, porque a ficha some depois da alta
+// libera o animal apos o prazo de isolamento
 Animal* AreaQuarentena::darAlta(std::string idAnimal){
 
     int indice = buscarFicha(idAnimal);
@@ -177,7 +170,6 @@ Animal* AreaQuarentena::darAlta(std::string idAnimal){
 
     Animal* animal = Area::extrairAnimal(idAnimal);
 
-    //ficha sem animal na area, limpa a ficha pra nao ficar lixo
     if(animal == nullptr){
         removerFicha(indice);
         throw std::runtime_error("O animal da ficha nao foi encontrado na area!");
@@ -218,9 +210,6 @@ Animal* AreaQuarentena::extrairAnimal(std::string idAnimal){
     return animal;
 }
 
-//custos
-
-//custo de manter um animal isolado por dia (sem racao)
 double AreaQuarentena::calculaPrecoHospitalarDiarioAnimal(std::string id){
 
     if(buscarFicha(id) == -1) throw std::runtime_error("Esse animal nao esta em quarentena!");
@@ -232,7 +221,6 @@ double AreaQuarentena::calculaPrecoHospitalarDiarioTotal(){
     return qtdFichas_ * custoDiarioIsolamento_ * fatorBioseguranca(nivelBioseguranca_);
 }
 
-//quanto ainda vai custar (isolamento + receita que deixa de entrar) ate todos terem alta
 double AreaQuarentena::estimativaPrejuizoIsolamento(){
 
     double total = 0.0;
@@ -249,7 +237,7 @@ double AreaQuarentena::calcularFatorSuperlotacao() const{
     return 1.0;
 }
 
-//custo economico diario: gasto real da area + receita que os animais deixaram de gerar
+// gasto real mais a receita que o animal deixou de gerar
 double AreaQuarentena::custoDiario(double precoLeite, SacaRacao** relatorioRacoes){
 
     double receitaPerdida = 0.0;
@@ -261,7 +249,6 @@ double AreaQuarentena::custoDiario(double precoLeite, SacaRacao** relatorioRacoe
     return getGastoDaArea(precoLeite, relatorioRacoes) + receitaPerdida;
 }
 
-//gasto em dinheiro: racao (calculada pela Area) + isolamento. receita perdida nao entra aqui
 double AreaQuarentena::getGastoDaArea(double precoLeite, SacaRacao** relatorioRacoes){
     return Area::getGastoDaArea(precoLeite, relatorioRacoes) + getCustoExtraDiario();
 }
@@ -289,8 +276,6 @@ void AreaQuarentena::listarPacientesNestaQuarentena() const{
                   << " | receita perdida/dia R$ " << fichas_[i].receitaPerdidaDiaria_ << std::endl;
     }
 }
-
-//getters
 
 std::string AreaQuarentena::getAreaOrigem(std::string idAnimal) const{
 
@@ -322,8 +307,6 @@ int AreaQuarentena::getDiasRestantes(std::string idAnimal) const{
     return fichas_[indice].diasRestantes_;
 }
 
-//setter
-
 void AreaQuarentena::setCustoDiarioIsolamento(double custo){
 
     if (custo < 0.0) throw std::invalid_argument("O custo diario de isolamento nao pode ser negativo!");
@@ -335,8 +318,6 @@ void AreaQuarentena::setCustoDiarioIsolamento(double custo){
 double AreaQuarentena::getCustoDiarioIsolamento() const{
     return custoDiarioIsolamento_;
 }
-
-//persistencia das fichas
 
 bool AreaQuarentena::possuiFicha(std::string idAnimal) const{
     return buscarFicha(idAnimal) != -1;
@@ -365,7 +346,7 @@ bool AreaQuarentena::restaurarFicha(std::string idAnimal, std::string motivo, st
     return true;
 }
 
-//cada ficha: id motivo areaOrigem diasRestantes receitaPerdidaDiaria (precedida de um espaco)
+// formato: id motivo area origem dias e receita perdida
 void AreaQuarentena::escreverFichas(std::ostream& out) const{
 
     for(int i=0; i<qtdFichas_; i++){

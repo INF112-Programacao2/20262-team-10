@@ -64,8 +64,7 @@ static std::string formatarTextoAreaSalvar(std::string texto) {
     return formatado;
 }
 
-// Tira do arquivo do tipo as linhas de VARIOS animais numa leitura so (os IDs sao ordenados e consultados por
-// busca binaria). Antes era uma reescrita do arquivo inteiro por animal, o que pesava com muitos animais
+// remove varios animais do arquivo em uma leitura so
 void Area::removerAnimaisDoArquivo(const std::string& tipo, const std::string* ids, int qtd) {
     if (ids == nullptr || qtd <= 0) return;
     std::string caminho;
@@ -111,7 +110,7 @@ static void removerAnimalDoArquivo(const std::string& tipo, const std::string& i
 }
 
 void Area::atualizarCapacidadeMaxima() {
-    double cabecasPorHectare = 2.0; // padrao intermediario
+    double cabecasPorHectare = 2.0;
     if (estadoPasto == "seco") cabecasPorHectare = 0.5;
     else if (estadoPasto == "ruim") cabecasPorHectare = 1.0;
     else if (estadoPasto == "intermediario") cabecasPorHectare = 2.0;
@@ -141,17 +140,15 @@ double Area::calcularFatorSuperlotacao() const {
     return (fator > FATOR_MAXIMO_SUPERLOTACAO) ? FATOR_MAXIMO_SUPERLOTACAO : fator;
 }
 
-// desgaste do pasto (motor do tempo)
 namespace {
-    const double PONTOS_PARA_DEGRADAR = 60.0;  // ~60 dias de lotacao 100%+ para o pasto cair um nivel
-    const double FATOR_MAXIMO_DESGASTE = 3.0;  // lotacao acima de 300% nao acelera mais o desgaste
-    const char* const NIVEIS_PASTO[] = {"seco", "ruim", "intermediario", "bom", "muito bom"}; // pior -> melhor
+    // 60 pontos de desgaste rebaixam o pasto um nivel
+    const double PONTOS_PARA_DEGRADAR = 60.0;
+    const double FATOR_MAXIMO_DESGASTE = 3.0;
+    const char* const NIVEIS_PASTO[] = {"seco", "ruim", "intermediario", "bom", "muito bom"};
     const int QTD_NIVEIS_PASTO = 5;
 }
 
-/* Lotacao > 100%: soma lotação/100 pontos por dia (150% desgasta 1,5x mais rápido). Lotacao <= 100%: o pasto
- descansa e perde 1 ponto por dia. Ao chegar em PONTOS_PARA_DEGRADAR o estado desce um nível (e a capacidade
- maxima cai junto, o que pode piorar a lotação). No pior estado ("seco") nao há mais para onde descer.*/
+// lotacao acima de 100% desgasta; abaixo, o pasto descansa
 bool Area::atualizarDesgastePastoDia() {
     const double lotacao = calcularLotacaoArea();
     if (lotacao > 100.0) {
@@ -235,8 +232,9 @@ void Area::removerAnimal(string idAnimal) {
     std::cout << "Animal removido e deletado com sucesso!" << std::endl;
 }
 
+// promove bezerros e atualiza os arquivos em lote
 int Area::promoverAnimal(bool confirmar, bool silencioso) {
-    std::ostream semSaida(nullptr); // descarta tudo que for escrito
+    std::ostream semSaida(nullptr);
     std::ostream& saida = silencioso ? semSaida : std::cout;
     if (rebanho == nullptr) throw std::runtime_error("Rebanho da area nao foi alocado!");
 
@@ -271,7 +269,7 @@ int Area::promoverAnimal(bool confirmar, bool silencioso) {
                         t->copiarEstadoParaPromocao(*rebanho[i]);
                         t->transferirHistoricoDe(*rebanho[i]);
 
-                        promovidosIds[promovidos] = rebanho[i]->getId(); // sai do bezerros.txt no fim, de uma vez
+                        promovidosIds[promovidos] = rebanho[i]->getId();
                         delete rebanho[i];
                         rebanho[i] = t;
                         promovidos++;
@@ -282,7 +280,7 @@ int Area::promoverAnimal(bool confirmar, bool silencioso) {
                         b->copiarEstadoParaPromocao(*rebanho[i]);
                         b->transferirHistoricoDe(*rebanho[i]);
 
-                        promovidosIds[promovidos] = rebanho[i]->getId(); // sai do bezerros.txt no fim, de uma vez
+                        promovidosIds[promovidos] = rebanho[i]->getId();
                         delete rebanho[i];
                         rebanho[i] = b;
                         promovidos++;
@@ -294,7 +292,7 @@ int Area::promoverAnimal(bool confirmar, bool silencioso) {
                     v->copiarEstadoParaPromocao(*rebanho[i]);
                     v->transferirHistoricoDe(*rebanho[i]);
 
-                    promovidosIds[promovidos] = rebanho[i]->getId(); // sai do bezerros.txt no fim, de uma vez
+                    promovidosIds[promovidos] = rebanho[i]->getId();
                     delete rebanho[i];
                     rebanho[i] = v;
                     promovidos++;
@@ -444,8 +442,7 @@ double Area::getGastoDaArea(double precoLeite, SacaRacao** relatorioRacoes) {
 
 double Area::getCustoExtraDiario() { return 0.0; }
 
-// Mesmas regras do getGastoDaArea, do getSacosGastosNaArea e das receitas da Farm, mas numa passada so:
-// o tipo de racao de cada animal e lido uma vez (antes eram varias std::string por animal por dia)
+// receita, valorizacao e gasto do dia em uma passada
 void Area::acumularResumoDiario(ResumoDiario& resumo, double precoLeite, double arrobaBoi, double arrobaVaca,
                                 SacaRacao** relatorioRacoes) {
     const double fatorLotacao = calcularFatorSuperlotacao();
@@ -457,20 +454,17 @@ void Area::acumularResumoDiario(ResumoDiario& resumo, double precoLeite, double 
         if (animal == nullptr) continue;
         const string tipoRacao = animal->getTipoRacao();
 
-        // gasto: quem come racao paga o fator de superlotacao
         double gastoAnimal = animal->calcularGastoDiario(precoLeite, relatorioRacoes);
         if (!tipoRacao.empty()) {
             gastoAnimal *= fatorLotacao;
         }
         gastoArea += gastoAnimal;
 
-        // consumo de sacas por tipo de racao
         const double sacos = animal->calcularSacosDiarios(relatorioRacoes);
         if (tipoRacao == "Racao Engorda") sacosArea.engorda += sacos;
         else if (tipoRacao == "Racao Avulsa") sacosArea.avulsa += sacos;
         else if (tipoRacao == "Racao Recria") sacosArea.recria += sacos;
 
-        // receita: leite vira dinheiro no caixa; ganho de peso so valoriza o rebanho
         if (dynamic_cast<Vaca*>(animal) != nullptr) {
             resumo.receitaCaixa += animal->calcularReceitaDiaria(precoLeite);
         } else if (dynamic_cast<Boicorte*>(animal) != nullptr) {
@@ -486,7 +480,6 @@ void Area::acumularResumoDiario(ResumoDiario& resumo, double precoLeite, double 
     resumo.sacos.recria += sacosArea.recria * fatorLotacao;
 }
 
-//getters
 string Area::getNomeArea()        { return nome; }
 string Area::getEstadoPasto()     { return estadoPasto; }
 double Area::getArea()            { return area; }
@@ -494,15 +487,15 @@ int Area::getCapacidadeMaxima()   { return capacidadeMaxima; }
 int Area::getQtdAnimais()         { return qtdAtualDeAnimais; }
 Animal** Area::getRebanho()       { return rebanho; }
 
-//setters
 void Area::setNomeArea(string n) {
     nome = n;
 }
 
+// ao mudar o estado, zera o desgaste e recalcula a capacidade
 void Area::setEstadoPasto(string estado) {
     string novoEstado = normalizarEValidarEstadoPasto(estado);
     if (novoEstado != estadoPasto) {
-        pontosDesgastePasto = 0.0; // reforma (ou mudanca manual): o desgaste recomeca do zero no novo estado
+        pontosDesgastePasto = 0.0;
     }
     estadoPasto = novoEstado;
     atualizarCapacidadeMaxima();

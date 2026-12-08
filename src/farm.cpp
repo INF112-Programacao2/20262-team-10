@@ -500,15 +500,7 @@ void Farm::salvarAncestrais() const {
     std::rename("./data/ancestrais_temp.txt", "./data/ancestrais.txt");
 }
 
-// ---------------------------------------------------------------------------
-// Financeiro: baixas (vendas e mortes), compra e medicamento
-// A lista de baixas e o gasto acumulado com medicamentos ficam num arquivo auxiliar
-// (./data/financeiro.txt) para nao mudar o formato de fazendas.txt nem dos arquivos de animais.
-//   B <dono> <fazenda> <idAnimal> <tipoAnimal> <tipoBaixa 0=venda 1=morte> <valorRecebido> <custoInvestido> <dia>
-//   M <dono> <fazenda> <gastoAcumuladoMedicamentos>
-// ---------------------------------------------------------------------------
-
-// arroba de referencia do animal (mesma regra de recalcularValoresVenda)
+// valor de referencia da arroba por categoria
 static double arrobaDeReferencia(const Animal* a, User* u) {
     const std::string tipo = a->getTipo();
     if (tipo == "vaca" || (tipo == "bezerro" && a->getSexo() == 'F')) {
@@ -517,7 +509,6 @@ static double arrobaDeReferencia(const Animal* a, User* u) {
     return u->getCotacaoArrobaBoi();
 }
 
-// preco usado para calcular a receita diaria do animal (leite para vaca, arroba para os de corte)
 static double precoReferenciaReceita(const Animal* a, User* u) {
     const std::string tipo = a->getTipo();
     if (tipo == "vaca") return u->getPrecoLeite();
@@ -585,6 +576,7 @@ void Farm::carregarFinanceiro() {
     }
 }
 
+// financeiro.txt: B = baixa, M = gasto com medicamentos
 void Farm::salvarFinanceiro() const {
     if (proprietario == nullptr) return;
     const std::string idDono = proprietario->getId();
@@ -601,7 +593,6 @@ void Farm::salvarFinanceiro() const {
     try {
         temp << std::setprecision(10);
 
-        // preserva as linhas das outras fazendas
         if (leitura.is_open()) {
             std::string tipoRegistro;
             while (leitura >> tipoRegistro) {
@@ -632,7 +623,6 @@ void Farm::salvarFinanceiro() const {
             leitura.close();
         }
 
-        // grava as desta fazenda
         for (int i = 0; i < qtdBaixasLista; i++) {
             temp << "B " << formatarTextoFarmSalvar(idDono) << " " << formatarTextoFarmSalvar(nome) << " "
                  << formatarTextoFarmSalvar(baixas[i]->get_IdAnimal()) << " "
@@ -674,8 +664,7 @@ void Farm::exibirBaixas() const {
     }
 }
 
-// custo estimado ate a baixa = custo sanitario + gasto diario individual x dias simulados.
-// O animal nao guarda o preco de compra nem a data de entrada, entao esses dois nao entram.
+// estima o custo de producao ate a baixa
 double Farm::estimarCustoInvestido(Animal* a, Area* areaDoAnimal) {
     double custo = a->getHistorico().get_CustoTotal();
     if (areaDoAnimal != nullptr && diaAtualSimulacao > 0) {
@@ -686,6 +675,7 @@ double Farm::estimarCustoInvestido(Animal* a, Area* areaDoAnimal) {
     return custo;
 }
 
+// adiciona na area e debita o caixa
 void Farm::comprarAnimal(Animal* animalComprado, const std::string& nomeArea, double valorCompra) {
     if (animalComprado == nullptr) {
         throw std::invalid_argument("Nao e possivel comprar um animal nulo!");
@@ -693,7 +683,6 @@ void Farm::comprarAnimal(Animal* animalComprado, const std::string& nomeArea, do
     if (valorCompra < 0.0) {
         throw std::invalid_argument("O valor da compra nao pode ser negativo!");
     }
-    // valida e insere primeiro: se falhar (area inexistente, id repetido) o caixa nao e debitado
     adicionarAnimalNaArea(nomeArea, animalComprado);
     saldoCaixa -= valorCompra;
 }
@@ -708,6 +697,7 @@ bool Farm::aplicarMedicamentoNoAnimal(const std::string& idAnimal, const Medicam
     return true;
 }
 
+// preco negociado ou sugerido; registra baixa e libera o animal
 double Farm::venderAnimal(std::string id, double precoNegociado) {
     if (proprietario == nullptr) {
         throw std::runtime_error("Proprietario nao definido na fazenda!");
@@ -728,7 +718,6 @@ double Farm::venderAnimal(std::string id, double precoNegociado) {
         throw std::runtime_error("Animal em carencia sanitaria nao pode ser vendido!");
     }
 
-    // preco negociado (> 0) ou valor de mercado sugerido pela subclasse
     double valorVenda = precoNegociado;
     if (valorVenda <= 0.0) {
         valorVenda = animal->calcularValorVendaSugerido(arrobaDeReferencia(animal, proprietario),
@@ -737,7 +726,6 @@ double Farm::venderAnimal(std::string id, double precoNegociado) {
     double custoInvestido = estimarCustoInvestido(animal, areaDoAnimal);
     std::string tipo = animal->getTipo();
 
-    // o animal e deletado aqui: tudo que precisamos dele ja foi copiado acima
     marcarAncestralRemovido(id, "vendido");
     areaDoAnimal->removerAnimal(id);
     limpezaDeAncestrais();
@@ -780,6 +768,7 @@ AreaQuarentena* Farm::buscarAreaQuarentena() const {
     return nullptr;
 }
 
+// calcula a receita antes de zerar a producao
 bool Farm::enviarParaQuarentena(std::string motivo, std::string idAnimal, int dias) {
     Animal* animal = buscarAnimalGlobal(idAnimal);
     Area* origem = buscarAreaDoAnimal(idAnimal);
@@ -793,13 +782,13 @@ bool Farm::enviarParaQuarentena(std::string motivo, std::string idAnimal, int di
         throw std::runtime_error("Crie uma area de quarentena antes!");
     }
 
-    // a receita precisa ser calculada ANTES: depois de setQuarentena(true) ela ja vem zerada
     double receitaPerdida = animal->calcularReceitaDiaria(precoReferenciaReceita(animal, proprietario));
 
     quarentena->entradaEmQuarentena(animal, origem, motivo, dias, receitaPerdida);
     return true;
 }
 
+// confere a area de origem antes da alta
 bool Farm::liberarDaQuarentena(std::string idAnimal) {
     AreaQuarentena* quarentena = dynamic_cast<AreaQuarentena*>(buscarAreaDoAnimal(idAnimal));
     if (quarentena == nullptr) {
@@ -809,7 +798,6 @@ bool Farm::liberarDaQuarentena(std::string idAnimal) {
         throw std::runtime_error("Ainda faltam " + std::to_string(quarentena->getDiasRestantes(idAnimal)) + " dia(s) de quarentena.");
     }
 
-    // confere a area de origem ANTES do darAlta: se ela nao existir mais, nada muda e o animal nao se perde
     Area* destino = buscarArea(quarentena->getAreaOrigem(idAnimal));
     if (destino == nullptr) {
         throw std::runtime_error("A area de origem nao existe mais. Crie a area de novo e tente a alta outra vez.");
@@ -904,6 +892,7 @@ void Farm::marcarAncestralRemovido(const std::string& id, const std::string& sta
     }
 }
 
+// mantem apenas ancestrais com parentes vivos
 void Farm::limpezaDeAncestrais() {
     if (ancestrais == nullptr || qtdAncestrais == 0) return;
 
@@ -936,7 +925,6 @@ void Farm::limpezaDeAncestrais() {
             necessario[i] = false;
         }
 
-        // 1. Marca ascendentes de animais vivos, touros de vacas prenhas e filhos registrados em idFilhos
         for (int i = 0; i < idxVivos; ++i) {
             Animal* a = vivos[i];
             bool temPaiOuMae = !a->getPai().empty() || !a->getMae().empty();
@@ -967,7 +955,6 @@ void Farm::limpezaDeAncestrais() {
             }
         }
 
-        // 2. Marca filhos (vivos, vendidos, mortos ou removidos) que ainda possuem pai ou mae vivos na fazenda
         for (int i = 0; i < qtdAncestrais; ++i) {
             const std::string& idPai = ancestrais[i].getIdPai();
             const std::string& idMae = ancestrais[i].getIdMae();
@@ -987,7 +974,6 @@ void Farm::limpezaDeAncestrais() {
             }
         }
 
-        // 3. Compacta o array descartando quem nao possui mais parentes vivos na fazenda
         int novoQtd = 0;
         for (int i = 0; i < qtdAncestrais; ++i) {
             if (necessario[i]) {
@@ -1152,12 +1138,12 @@ int Farm::coletarAnimaisVivosOrdenados(Animal** destino) {
     return idx;
 }
 
+// marca ancestrais que ainda tem vinculo com animais vivos
 void Farm::atualizarAncestraisComVinculo(Animal** vivos, int qtdVivos) {
     bool* temVinculo = new bool[qtdVivos];
     for (int i = 0; i < qtdVivos; ++i) temVinculo[i] = false;
 
     try {
-        // 1. Marca animais vivos que possuem pai, mae, filhos ou cobertura ativa
         for (int i = 0; i < qtdVivos; ++i) {
             Animal* a = vivos[i];
             if (!a->getPai().empty() || !a->getMae().empty() || a->getQtdFilhos() > 0) {
@@ -1178,7 +1164,6 @@ void Farm::atualizarAncestraisComVinculo(Animal** vivos, int qtdVivos) {
             }
         }
 
-        // Pais vivos de filhos ja vendidos/mortos/removidos tambem possuem vinculo
         for (int i = 0; i < qtdAncestrais; ++i) {
             if (!ancestrais[i].getIdPai().empty()) {
                 int idxPai = buscarIndiceAnimalBinario(vivos, qtdVivos, ancestrais[i].getIdPai());
@@ -1190,7 +1175,6 @@ void Farm::atualizarAncestraisComVinculo(Animal** vivos, int qtdVivos) {
             }
         }
 
-        // 2. Insere ou atualiza na tabela de ancestrais apenas quem tem vinculo
         int qtdAntes = qtdAncestrais;
         for (int i = 0; i < qtdVivos; ++i) {
             if (!temVinculo[i]) continue;
@@ -1219,7 +1203,6 @@ void Farm::atualizarAncestraisComVinculo(Animal** vivos, int qtdVivos) {
             ordenarAncestrais(ancestrais, qtdAncestrais);
         }
 
-        // 3. Remove da tabela registros sem nenhum parente vivo na fazenda
         limpezaDeAncestrais();
     } catch (...) {
         delete[] temVinculo;
@@ -1300,7 +1283,7 @@ void Farm::sincronizarFilhosNosPais(Animal** vivos, int qtdVivos) {
     }
 }
 
-// Recalcula o score genetico em O(N log N) considerando ancestrais e todos os filhos (vivos ou vendidos/removidos)
+// recalcula scores em O(N log N)
 void Farm::recalcularScoresGeneticos() {
     int totalAnimais = getQuantidadeTotalAnimais();
     if (totalAnimais == 0) {
@@ -1512,6 +1495,7 @@ static void salvarAnimaisPorTipoEmLote(const std::string& tipo, const std::strin
     std::rename(caminhoTemp.c_str(), caminho.c_str());
 }
 
+// salvamento: ancestrais, financeiro, fazenda, areas e animais
 void Farm::salvarFazenda() {
     if (proprietario == nullptr) throw std::runtime_error("Proprietario invalido para salvar fazenda!");
     if (nome.empty()) throw std::invalid_argument("Nome da fazenda invalido!");
@@ -1521,20 +1505,16 @@ void Farm::salvarFazenda() {
     std::filesystem::create_directories("./data");
     std::string idDono = proprietario->getId();
 
-    //Salva tabela compartilhada de ancestrais (ja filtrada e limpa)
     salvarAncestrais();
 
-    //Salva baixas e gasto acumulado com medicamentos
     salvarFinanceiro();
 
-    //Salva dados da fazenda
     std::ifstream leituraFaz("./data/fazendas.txt");
     std::ofstream tempFaz("./data/fazendas_temp.txt");
     if (!tempFaz.is_open()) {
         throw std::runtime_error("Falha ao criar arquivo temporario de fazendas.");
     }
-    // 10 digitos significativos: com a precisao padrao (6) um caixa acima de 1 milhao viraria "1.23457e+06"
-    // e perderia dezenas de reais a cada salvamento (ficou relevante depois da simulacao de varios anos)
+    // 10 digitos evitam perder centavos em caixas grandes
     tempFaz << std::setprecision(10);
 
     bool fazendaAtualizada = false;
@@ -1594,7 +1574,6 @@ void Farm::salvarFazenda() {
     std::remove("./data/fazendas.txt");
     std::rename("./data/fazendas_temp.txt", "./data/fazendas.txt");
 
-    //Salva areas da fazenda
     std::ifstream leituraAreas("./data/areas.txt");
     std::ofstream tempAreas("./data/areas_temp.txt");
     if (!tempAreas.is_open()) {
@@ -1650,7 +1629,6 @@ void Farm::salvarFazenda() {
     salvarQuarentena();
     salvarHistoricos();
 
-    //Salva todos os animais em 1 unica passada por especie
     int totalAnimais = getQuantidadeTotalAnimais();
     if (totalAnimais > 0) {
         Animal** vivos = new Animal*[totalAnimais];
@@ -1741,6 +1719,7 @@ static void carregarAnimaisDeArquivoPorTipo(const std::string& tipo, const std::
     arq.close();
 }
 
+// carrega fazenda, areas, animais e dados auxiliares
 Farm* Farm::carregarFazenda(User* proprietario, std::string nomeFazenda) {
     if (proprietario == nullptr) throw std::invalid_argument("Proprietario invalido!");
 
@@ -1801,7 +1780,6 @@ Farm* Farm::carregarFazenda(User* proprietario, std::string nomeFazenda) {
                     const std::string estadoFmt = formatarTextoFarmCarregar(estadoLido);
                     Area* novaArea = nullptr;
 
-                    // se a area esta no arquivo da quarentena, ela volta como AreaQuarentena
                     int nivelQ = 1;
                     std::string crmvQ;
                     double custoQ = 0.0;
@@ -2152,7 +2130,7 @@ std::string Farm::registrarNascimento(const std::string& idFemea, const std::str
     return id;
 }
 
-// Resumo do dia da fazenda inteira (receita de caixa, valorizacao, gasto e sacas) em UMA passada pelo rebanho
+// resumo do dia em uma passada pelo rebanho
 ResumoDiario Farm::calcularResumoDiarioFazenda() {
     if (proprietario == nullptr) {
         throw std::runtime_error("Proprietario nao definido na fazenda!");
@@ -2176,18 +2154,14 @@ double Farm::calcularGastoTotalDiarioFazenda() {
     return calcularResumoDiarioFazenda().gasto;
 }
 
-// Receita que vira DINHEIRO no caixa: so o leite das vacas (a venda de animal entra pelo venderAnimal)
 double Farm::calcularReceitaCaixaDiaria() {
     return calcularResumoDiarioFazenda().receitaCaixa;
 }
 
-// Valorizacao do rebanho: ganho de peso de boi de corte e bezerro. NAO e dinheiro no caixa: so vira dinheiro
-// quando o animal for vendido (somar os dois contaria o mesmo ganho duas vezes)
 double Farm::calcularValorizacaoDiariaRebanho() {
     return calcularResumoDiarioFazenda().valorizacao;
 }
 
-// lucro de CAIXA do dia (leite - gastos); a valorizacao do rebanho fica de fora
 double Farm::calcularLucroGeralDiario() {
     const ResumoDiario dia = calcularResumoDiarioFazenda();
     return dia.receitaCaixa - dia.gasto;
@@ -2296,11 +2270,7 @@ bool Farm::existeFazendaDoUsuario(User* proprietario, const std::string& nomeFaz
     return false;
 }
 
-// =====================================================================================
-// DESGASTE DO PASTO: (uma linha: dono fazenda area pontos)
-// =====================================================================================
-
-
+// persistencia da quarentena
 void Farm::salvarQuarentena() const {
     if (proprietario == nullptr) return;
     const std::string idDono = proprietario->getId();
@@ -2316,7 +2286,6 @@ void Farm::salvarQuarentena() const {
 
     try {
         temp << std::setprecision(10);
-        // preserva as linhas das outras fazendas
         if (leitura.is_open()) {
             std::string linha;
             while (std::getline(leitura, linha)) {
@@ -2355,7 +2324,6 @@ void Farm::salvarQuarentena() const {
     std::rename(caminhoTemp.c_str(), caminho.c_str());
 }
 
-// roda DEPOIS de carregar os animais: a ficha so e restaurada se o animal ja estiver na area
 void Farm::carregarFichasQuarentena() {
     if (proprietario == nullptr) return;
     const std::string idDono = proprietario->getId();
@@ -2382,8 +2350,7 @@ void Farm::carregarFichasQuarentena() {
     }
 }
 
-// garante que "animal em quarentena" e "ficha na area de quarentena" sempre andem juntos,
-// inclusive em arquivos salvos antes de a quarentena ser persistida
+// mantem flag e ficha de quarentena consistentes
 void Farm::reconciliarQuarentena() {
     std::string areaPadrao = "";
     for (int i = 0; i < qtdAreas; i++) {
@@ -2409,7 +2376,6 @@ void Farm::reconciliarQuarentena() {
                     std::cout << "Aviso: animal '" << a->getId() << "' estava marcado em quarentena fora da area de quarentena; marca removida.\n";
                 }
             } else if (!q->possuiFicha(a->getId())) {
-                // sem ficha nao ha origem nem prazo: cria uma ficha ja liberada para o animal poder receber alta
                 q->restaurarFicha(a->getId(), "ficha recuperada", areaPadrao, 0, 0.0);
                 std::cout << "Aviso: animal '" << a->getId() << "' estava na quarentena sem ficha; ficha recuperada (pronto para alta).\n";
             }
@@ -2417,6 +2383,7 @@ void Farm::reconciliarQuarentena() {
     }
 }
 
+// grava apenas animais com historico sanitario
 void Farm::salvarHistoricos() const {
     if (proprietario == nullptr) return;
     const std::string idDono = proprietario->getId();
@@ -2432,7 +2399,6 @@ void Farm::salvarHistoricos() const {
 
     try {
         temp << std::setprecision(10);
-        // preserva as linhas das outras fazendas
         if (leitura.is_open()) {
             std::string linha;
             while (std::getline(leitura, linha)) {
@@ -2446,7 +2412,6 @@ void Farm::salvarHistoricos() const {
             leitura.close();
         }
 
-        // grava apenas os animais desta fazenda que possuem historico sanitario
         for (int i = 0; i < qtdAreas; i++) {
             if (area[i] == nullptr) continue;
             Animal** rebanho = area[i]->getRebanho();
@@ -2505,6 +2470,7 @@ void Farm::carregarHistoricos() {
     }
 }
 
+// grava apenas pastos com desgaste
 void Farm::salvarDesgastePasto() const {
     if (proprietario == nullptr) return;
     const std::string idDono = proprietario->getId();
@@ -2532,7 +2498,6 @@ void Farm::salvarDesgastePasto() const {
             }
             leitura.close();
         }
-        // so grava as areas que realmente tem desgaste acumulado (arquivo pequeno)
         for (int i = 0; i < qtdAreas; i++) {
             if (area[i] != nullptr && area[i]->getPontosDesgastePasto() > 0.0) {
                 temp << formatarTextoFarmSalvar(idDono) << " "
@@ -2556,7 +2521,7 @@ void Farm::salvarDesgastePasto() const {
 void Farm::carregarDesgastePasto() {
     if (proprietario == nullptr) return;
     std::ifstream leitura("./data/desgaste_pasto.txt");
-    if (!leitura.is_open()) return; // dados antigos, sem desgaste acumulado
+    if (!leitura.is_open()) return;
 
     const std::string idDono = proprietario->getId();
     std::string donoLido, fazendaLida, areaLida;
@@ -2571,28 +2536,21 @@ void Farm::carregarDesgastePasto() {
     }
 }
 
-// =====================================================================================
-// MOTOR DO TEMPO
-// =====================================================================================
-
 int Farm::getDiaAtualSimulacao() const { return diaAtualSimulacao; }
 double Farm::getSaldoCaixa() const { return saldoCaixa; }
 
 namespace {
-    const int DIAS_POR_MES = 30;                // mesma convencao do resto do sistema: 30 dias = 1 mes de idade
-    const int IDADE_DESMAME_MESES = 7;          // mesma regra de Bezerro::realizarDesmame
-    const int IDADE_PROMOCAO_MESES = 12;        // mesma regra de Bezerro::atingiuIdadeAdulta
-    const int MAX_CHECKPOINTS = 12;             // linhas da linha do tempo (igualmente espacadas)
-    const int MAX_EVENTOS_PASTO = 64;           // mudancas de estado de pasto guardadas para o relatorio
-    const int DIAS_MINIMOS_LINHA_DO_TEMPO = 14; // abaixo disso so o resumo final
-    const int QTD_TIPOS_RACAO = 3;              // engorda, avulsa e recria (contrato do User)
+    // motor do tempo: 30 dias = 1 mes
+    const int DIAS_POR_MES = 30;
+    const int IDADE_DESMAME_MESES = 7;
+    const int IDADE_PROMOCAO_MESES = 12;
+    const int MAX_CHECKPOINTS = 12;
+    const int MAX_EVENTOS_PASTO = 64;
+    const int DIAS_MINIMOS_LINHA_DO_TEMPO = 14;
+    const int QTD_TIPOS_RACAO = 3;
 
-    // Quanto do preco da saca de racao acompanha o dolar (milho/soja/farelo sao commodities dolarizadas).
-    // 1.0 = o preco da saca sobe/desce na mesma proporcao do dolar; 0.5 = metade. Ajuste aqui se preferir.
     const double PARTICIPACAO_DOLAR_NA_RACAO = 1.0;
 
-    // Reajusta o preco das sacas durante a simulacao e RESTAURA os valores originais ao sair, mesmo se uma
-    // excecao for lancada no meio (o preco cadastrado do usuario nunca fica alterado).
     class AjustePrecoRacao {
     private:
         SacaRacao** racoes;
@@ -2612,14 +2570,12 @@ namespace {
         AjustePrecoRacao(const AjustePrecoRacao&) = delete;
         AjustePrecoRacao& operator=(const AjustePrecoRacao&) = delete;
 
-        // preco ORIGINAL (cadastrado) da saca com esse nome
         double precoOriginal(const char* nomeRacao) const {
             for (int i = 0; i < QTD_TIPOS_RACAO; i++) {
                 if (racoes[i] != nullptr && racoes[i]->name == nomeRacao) return original[i];
             }
             return 0.0;
         }
-        // preco em vigor (ja reajustado pelo dolar)
         double precoVigente(const char* nomeRacao) const {
             for (int i = 0; i < QTD_TIPOS_RACAO; i++) {
                 if (racoes[i] != nullptr && racoes[i]->name == nomeRacao) return racoes[i]->preco;
@@ -2664,13 +2620,13 @@ namespace {
         int qtdDias = 0;
         double saldoInicial = 0.0;
         double saldoFinal = 0.0;
-        double receita = 0.0;      // so o que entrou no caixa (leite)
-        double valorizacao = 0.0;  // ganho de peso do rebanho no periodo (fora do caixa)
+        double receita = 0.0;
+        double valorizacao = 0.0;
         double gasto = 0.0;
         double lucroDiarioFinal = 0.0;
         ConsumoRacao sacas;
-        double gastoRacao = 0.0;          // com o dolar atualizado
-        double gastoRacaoSemDolar = 0.0;  // com o preco cadastrado
+        double gastoRacao = 0.0;
+        double gastoRacaoSemDolar = 0.0;
         CenarioDolar dolar;
         double fatorDolar = 1.0;
         EventosRebanho eventosRebanho;
@@ -2817,10 +2773,8 @@ namespace {
 }
 
 namespace {
-    const double PESO_NASCIMENTO_SIMULADO = 35.0; // kg, mesmo peso padrao de nascimento do score
+    const double PESO_NASCIMENTO_SIMULADO = 35.0;
 
-    // sexo do bezerro sem sorteio: depende so da mae e de quantos filhos ela ja teve, entao simular
-    // 1x30 dias ou 30x1 dia da o mesmo rebanho (e os testes podem prever o resultado)
     char sexoDoProximoFilho(const Vaca* mae) {
         int soma = mae->getQtdFilhos();
         const std::string id = mae->getId();
@@ -2831,18 +2785,13 @@ namespace {
     }
 }
 
-/* Venda em lote (motor do tempo). Para cada animal faz o mesmo que o venderAnimal: preco sugerido, custo
- investido, registro de baixa e caixa. A diferenca e o "tem vinculo genealogico?": em vez de varrer o rebanho
- inteiro a cada venda, os IDs citados como pai/mae (de vivos e de ancestrais) e como touro de vaca prenha sao
- ordenados UMA vez e consultados por busca binaria. O arquivo do tipo e reescrito uma vez e a limpeza de
- ancestrais roda uma vez no fim (o venderAnimal fazia as duas coisas a cada animal). */
+// venda em lote sem varrer o rebanho a cada animal
 double Farm::venderLote(Animal** animais, Area** areasDosAnimais, int qtd) {
     if (qtd <= 0) return 0.0;
     if (proprietario == nullptr) {
         throw std::runtime_error("Proprietario nao definido na fazenda!");
     }
 
-    // 1) IDs citados por alguem (pai, mae ou touro de prenhez), ordenados para busca binaria
     const int totalVivos = getQuantidadeTotalAnimais();
     std::unique_ptr<std::string[]> citados(new std::string[3 * totalVivos + 2 * qtdAncestrais + 1]);
     int qtdCitados = 0;
@@ -2864,7 +2813,6 @@ double Farm::venderLote(Animal** animais, Area** areasDosAnimais, int qtd) {
     }
     std::sort(citados.get(), citados.get() + qtdCitados);
 
-    // 2) cada venda: mesmas contas do venderAnimal
     std::unique_ptr<std::string[]> idsVendidos(new std::string[qtd]);
     std::unique_ptr<std::string[]> tiposVendidos(new std::string[qtd]);
     double total = 0.0;
@@ -2894,7 +2842,6 @@ double Farm::venderLote(Animal** animais, Area** areasDosAnimais, int qtd) {
         total += valorVenda;
     }
 
-    // 3) arquivos (uma reescrita por tipo) e limpeza de ancestrais (uma vez)
     const char* const TIPOS[] = {"vaca", "touro", "boicorte", "bezerro"};
     std::unique_ptr<std::string[]> idsDoTipo(new std::string[qtd]);
     for (int t = 0; t < 4; t++) {
@@ -2908,17 +2855,14 @@ double Farm::venderLote(Animal** animais, Area** areasDosAnimais, int qtd) {
     return total;
 }
 
-/* Eventos que mudam o rebanho. Primeiro so ANOTA (numa passada), depois aplica: vender, parir ou promover
- no meio da passada mexeria no vetor que esta sendo percorrido. Ordem: desmame (na propria passada, nao muda o
- vetor) -> vendas -> partos -> promocoes (so quando vira o mes) -> coberturas. Os scores sao recalculados antes
- de vender e de promover, para o preco e o destino nao dependerem de quando a ultima simulacao terminou. */
+// eventos: anota primeiro, aplica depois
 void Farm::aplicarEventosDoDia(EventosRebanho& eventos, bool completouMes) {
     const int total = getQuantidadeTotalAnimais();
     if (total == 0) return;
 
-    std::unique_ptr<Animal*[]> bois(new Animal*[total]);      // na meta de abate
+    std::unique_ptr<Animal*[]> bois(new Animal*[total]);
     std::unique_ptr<Area*[]> areasDosBois(new Area*[total]);
-    std::unique_ptr<Vaca*[]> maes(new Vaca*[total]);          // gestacao completa
+    std::unique_ptr<Vaca*[]> maes(new Vaca*[total]);
     std::unique_ptr<Area*[]> areasDasMaes(new Area*[total]);
     std::unique_ptr<Vaca*[]> vacasAptas(new Vaca*[total]);
     std::unique_ptr<Touro*[]> touros(new Touro*[total]);
@@ -2955,26 +2899,23 @@ void Farm::aplicarEventosDoDia(EventosRebanho& eventos, bool completouMes) {
         }
     }
 
-    // vendas: boi na meta de abate vai a venda pelo valor sugerido (o dinheiro entra no caixa pelo venderAnimal)
     if (qtdVenda > 0) {
         recalcularScoresGeneticos();
         eventos.valorVendas += venderLote(bois.get(), areasDosBois.get(), qtdVenda);
         eventos.vendas += qtdVenda;
     }
 
-    // partos: o bezerro nasce na area da mae (se ela estiver na quarentena, na area de origem dela)
     for (int k = 0; k < qtdParto; k++) {
         Vaca* mae = maes[k];
         std::string areaNascimento = areasDasMaes[k]->getNomeArea();
         if (AreaQuarentena* q = dynamic_cast<AreaQuarentena*>(areasDasMaes[k])) {
             areaNascimento = q->getAreaOrigem(mae->getId());
-            if (buscarArea(areaNascimento) == nullptr) continue; // sem area de origem: o parto espera a alta
+            if (buscarArea(areaNascimento) == nullptr) continue;
         }
         registrarNascimento(mae->getId(), areaNascimento, sexoDoProximoFilho(mae), PESO_NASCIMENTO_SIMULADO, "", true);
         eventos.partos++;
     }
 
-    // promocoes: aos 12 meses o bezerro vira adulto no destino recomendado (vaca, touro ou boi de corte)
     if (haPromocao) {
         recalcularScoresGeneticos();
         for (int i = 0; i < qtdAreas; i++) {
@@ -2984,7 +2925,6 @@ void Farm::aplicarEventosDoDia(EventosRebanho& eventos, bool completouMes) {
         }
     }
 
-    // coberturas: cada vaca apta tenta os touros na ordem; parentesco proximo bloqueia e passa para o proximo
     for (int k = 0; k < qtdAptas && qtdTouros > 0; k++) {
         for (int t = 0; t < qtdTouros; t++) {
             try {
@@ -2993,12 +2933,12 @@ void Farm::aplicarEventosDoDia(EventosRebanho& eventos, bool completouMes) {
                 eventos.coberturas++;
                 break;
             } catch (const std::runtime_error&) {
-                // parentesco ou outra restricao: tenta o proximo touro
             }
         }
     }
 }
 
+// ordem do dia: relogio, financeiro, pasto, biologia, eventos
 void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
     if (qtdDias < 1 || qtdDias > MAX_DIAS_SIMULACAO) {
         throw std::invalid_argument("Informe entre 1 e " + std::to_string(MAX_DIAS_SIMULACAO) + " dias.");
@@ -3011,7 +2951,6 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
         throw std::runtime_error("Precos de racao nao configurados!");
     }
 
-    // o preco da racao so fica reajustado ENQUANTO a simulacao roda; o destrutor restaura o cadastro
     const double fatorDolar = dolar.fatorRacao(PARTICIPACAO_DOLAR_NA_RACAO);
     AjustePrecoRacao ajuste(racoes, fatorDolar);
 
@@ -3032,12 +2971,8 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
     const int totalCheckpoints = (qtdDias < MAX_CHECKPOINTS) ? qtdDias : MAX_CHECKPOINTS;
 
     for (int dia = 1; dia <= qtdDias; dia++) {
-        // 1) o relogio anda
         diaAtualSimulacao++;
 
-        // 2) UMA passada por area: financeiro e consumo (estado do INICIO do dia, ja com o preco da racao
-        //    reajustado) -> desgaste do pasto -> biologia. As areas sao independentes, entao fazer tudo de uma
-        //    area antes de passar para a proxima da o mesmo resultado de antes, sem varrer o rebanho 4 vezes
         const double precoLeite = proprietario->getPrecoLeite();
         const double arrobaBoi = proprietario->getCotacaoArrobaBoi();
         const double arrobaVaca = proprietario->getCotacaoArrobaVaca();
@@ -3048,10 +2983,8 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
         for (int i = 0; i < qtdAreas; i++) {
             if (area[i] == nullptr) continue;
 
-            // 2a) financeiro e consumo (so o leite entra no caixa; ganho de peso vira valorizacao do rebanho)
             area[i]->acumularResumoDiario(resumoDia, precoLeite, arrobaBoi, arrobaVaca, relatorio);
 
-            // 2b) pasto: areas lotadas desgastam; o estado pode cair (e a capacidade cai junto)
             const std::string estadoAntes = area[i]->getEstadoPasto();
             const double lotacaoAntes = area[i]->calcularLotacaoArea();
             if (area[i]->atualizarDesgastePastoDia()) {
@@ -3068,7 +3001,6 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
                 }
             }
 
-            // 2c) biologia e sanidade: cada animal sabe crescer do seu jeito (polimorfismo)
             Animal** rebanho = area[i]->getRebanho();
             const int qtd = area[i]->getQtdAnimais();
             for (int j = 0; j < qtd; j++) {
@@ -3078,7 +3010,6 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
             }
         }
 
-        // 3) caixa e acumulados do periodo
         const double receitaDia = resumoDia.receitaCaixa;
         const double gastoDia = resumoDia.gasto;
         const ConsumoRacao& consumoDia = resumoDia.sacos;
@@ -3097,7 +3028,6 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
                               + consumoDia.avulsa * ajuste.precoOriginal("Racao Avulsa")
                               + consumoDia.recria * ajuste.precoOriginal("Racao Recria");
 
-        //quarentena: so as fichas andam (a carencia ja avancou acima, em Animal::avancarUmDia)
         for (int i = 0; i < qtdAreas; i++) {
             AreaQuarentena* quarentena = dynamic_cast<AreaQuarentena*>(area[i]);
             if (quarentena != nullptr) {
@@ -3105,10 +3035,8 @@ void Farm::avancarDiaSimulacao(int qtdDias, const CenarioDolar& dolar) {
             }
         }
 
-        // 3b) eventos do rebanho: partos, coberturas, desmames, promocoes e vendas (depois da passada do dia)
         aplicarEventosDoDia(r.eventosRebanho, completouMes);
 
-        // 4) linha do tempo: pontos igualmente espaçados, o ultimo e sempre o ultimo dia
         if (qtdCheckpoints < totalCheckpoints && dia == ((qtdCheckpoints + 1) * qtdDias) / totalCheckpoints) {
             const FotoRebanho foto = fotografarRebanho(area, qtdAreas);
             Checkpoint& c = checkpoints[qtdCheckpoints++];

@@ -1,7 +1,6 @@
 #include <iostream>
 #include "historico.hpp"
 
-
 static std::string codificarTextoHistorico(const std::string& texto){
     if(texto.empty()) return "_";
     std::string r = texto;
@@ -62,6 +61,7 @@ void HistoricoSanitario::adicionarRegistro(RegistroSanitario *registro){
     quantidadeAtual_++;
 }
 
+// valida intervalo e carencia antes de registrar
 bool HistoricoSanitario::registrarMedicamento(const Medicamento& medicamento, int dia){
 
     if(podeAplicar(medicamento, dia)){
@@ -90,6 +90,7 @@ int HistoricoSanitario::achaUltimoDia(const std::string& nomeMedicamento) const{
     return ultimoDia;
 }
 
+// reduz a carencia restante
 void HistoricoSanitario::avancarDia(){
     for (int i=0; i<quantidadeAtual_; i++){
         registros_[i]->avancarDia();
@@ -103,6 +104,7 @@ bool HistoricoSanitario::emCarencia() const{
     return false;
 }
 
+// dose unica nao repete; intervalo entre doses e respeitado
 bool HistoricoSanitario::podeAplicar(const Medicamento& medicamento, int dia) const{
 
     if(dia < 0){
@@ -111,13 +113,10 @@ bool HistoricoSanitario::podeAplicar(const Medicamento& medicamento, int dia) co
 
     int ultimoDia = achaUltimoDia(medicamento.get_Nome());
 
-    //nunca foi aplicado
-
     if(ultimoDia == -1){
         return true;
     }
 
-    //dose unica ja aplicada
     if(medicamento.get_Intervalo() == 0){
         return false;
     }
@@ -138,11 +137,6 @@ int HistoricoSanitario::contarPorCategoria(CategoriaMedicamento categoria) const
 int HistoricoSanitario::contVacinas() const{
     return contarPorCategoria(VACINA);
 }
-
-
-
-
-//implementação dos getters
 
 double HistoricoSanitario::get_CustoTotal() const{
     double total = 0;
@@ -167,7 +161,6 @@ double HistoricoSanitario::get_CustoNoPeriodo(int diaInicial, int diaFinal) cons
     return total;
 }
 
-
 int HistoricoSanitario::get_DiasCarenciaRestantes() const{
     int maior = 0;
     for (int i=0; i<quantidadeAtual_; i++){
@@ -177,10 +170,6 @@ int HistoricoSanitario::get_DiasCarenciaRestantes() const{
     }
     return maior;
 }
-
-
-
-//prototipo exibir
 
 void HistoricoSanitario::exibir() const{
     if (quantidadeAtual_ == 0) {
@@ -198,6 +187,7 @@ void HistoricoSanitario::exibir() const{
     }
 }
 
+// persistencia dos registros
 void HistoricoSanitario::escreverRegistros(std::ostream& out) const{
     for(int i=0; i<quantidadeAtual_; i++){
         const Medicamento& med = registros_[i]->get_Medicamento();

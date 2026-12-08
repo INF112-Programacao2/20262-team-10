@@ -116,6 +116,7 @@ void GerenciadorCertificado::escreverNoDaArvore(std::string& saida, const Farm& 
     escreverNoDaArvore(saida, fazenda, snap->getIdMae(), "Mae", nivel + 1);
 }
 
+// arvore genealogica a partir da tabela de ancestrais
 std::string GerenciadorCertificado::formatarArvoreGenealogica(const Farm& fazenda, const Animal* animal) {
     if (animal == nullptr) throw std::invalid_argument("Animal invalido (nulo).");
 
@@ -129,6 +130,7 @@ std::string GerenciadorCertificado::formatarArvoreGenealogica(const Farm& fazend
     return saida;
 }
 
+// texto do certificado com dados e arvore
 std::string GerenciadorCertificado::gerarTexto(const Farm& fazenda, Animal* animal) {
     if (animal == nullptr) throw std::invalid_argument("Animal invalido (nulo).");
     if (animal->getQuarentena()) {
@@ -192,8 +194,8 @@ std::string GerenciadorCertificado::gerarTexto(const Farm& fazenda, Animal* anim
     return s;
 }
 
+// grava o certificado em arquivo na pasta indicada
 std::string GerenciadorCertificado::emitirCertificado(const Farm& fazenda, Animal* animal, const std::string& pasta) {
-    // se o animal for nulo ou estiver em quarentena nada é criado
     std::string texto = gerarTexto(fazenda, animal);
 
     std::error_code ec;

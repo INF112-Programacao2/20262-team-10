@@ -7,11 +7,6 @@
 #include <cstdio>
 #include <limits>
 
-// A cotação do dólar é obtida por meio do comando curl,
-// utilizando o próprio sistema operacional.
-// Talvez seja necessário adaptar essa implementação
-// para garantir que funcione em outros sistemas.
-
 std::string User::gerarProximoId() {
     std::ifstream arquivo("./data/usuarios.txt");
     if (!arquivo.is_open()) {
@@ -41,6 +36,7 @@ std::string User::gerarHash(const std::string& senha) {
     return std::to_string(hasher(senha));
 }
 
+// valores padrao de cotacoes e racoes
 User::User(std::string log, std::string senha,
     std::string nom, std::string perfil) {
     login = log;
@@ -49,10 +45,9 @@ User::User(std::string log, std::string senha,
     precoArrobaVaca = 320.55;
     perfilAcesso = perfil;
     idUsuario = gerarProximoId();
-    cotacaoDolar = -2; //valor para nao quebrar
+    cotacaoDolar = -2;
     precoArrobaBoi = 384.55;
     precoLeite = 2.88;
-    //todos os valores sao sacas de 40kg
 
     TiposRacoes = new SacaRacao*[3];
     for (int i = 0; i < 3; i++) {
@@ -80,6 +75,7 @@ User::~User() {
     delete[] TiposRacoes;
 }
 
+// persistencia das credenciais e precos
 void User::salvarEmArquivo() {
     std::string loginFormatado = login.empty() ? "_" : login;
     std::string nomeFormatado = nomeProprietario.empty() ? "_" : nomeProprietario;
@@ -255,18 +251,16 @@ User* User::carregarUsuario(std::string login, std::string senha) {
     return nullptr;
 }
 
-// Consulta o dolar na API SEM alterar o usuario (a simulacao usa isso: o dolar salvo continua sendo a
-// referencia dos precos de racao). Devolve false se nao conseguiu (sem internet, resposta vazia...)
+// consulta o dolar via curl sem alterar o usuario
 bool User::consultarCotacaoDolar(double& cotacao) {
-    std::filesystem::create_directories("./data"); // o curl grava a resposta aqui
-//garante que vai funcionar no windows tambem; --max-time evita travar o terminal quando esta offline
+    std::filesystem::create_directories("./data");
 #ifdef _WIN32
     const int retornoCurl = system("curl -s --max-time 5 https://economia.awesomeapi.com.br/last/USD-BRL > ./data/cotacao.txt");
 #else
     const int retornoCurl = system("curl -s --max-time 5 \"https://economia.awesomeapi.com.br/last/USD-BRL\" > ./data/cotacao.txt");
 #endif
     if (retornoCurl != 0) {
-        return false; // curl falhou (sem internet, tempo esgotado...)
+        return false;
     }
 
     std::ifstream arquivo("./data/cotacao.txt");
@@ -286,16 +280,13 @@ bool User::consultarCotacaoDolar(double& cotacao) {
     if (posInicial == std::string::npos) {
         return false;
     }
-    // Pula os caracteres da chave para chegar no início do número
     posInicial += chave.length();
 
-    // Encontra onde o número termina (a próxima aspa)
     size_t posFinal = conteudoCompleto.find("\"", posInicial);
     if (posFinal == std::string::npos) {
         return false;
     }
 
-    // Recorta o texto do número e converte para double
     try {
         double valor = std::stod(conteudoCompleto.substr(posInicial, posFinal - posInicial));
         if (valor <= 0.0) {
@@ -308,7 +299,6 @@ bool User::consultarCotacaoDolar(double& cotacao) {
     }
 }
 
-// Atualiza o dolar do usuario (usado junto com o cadastro dos precos de racao)
 void User::atualizarCotacaoDolar() {
     double cotacao = 0.0;
     if (!consultarCotacaoDolar(cotacao)) {
@@ -320,6 +310,7 @@ void User::atualizarCotacaoDolar() {
     std::cout << "  Dolar atual: R$ " << cotacaoDolar << std::endl;
 }
 
+// cotacao da arroba pela API
 void User::atualizarCotacaoArroba() {
 #ifdef _WIN32
     system("curl -s --max-time 5 https://agrodocai.com.br/api/v1/cotacao > ./data/cotacao_boi.txt");
@@ -339,22 +330,18 @@ void User::atualizarCotacaoArroba() {
     }
     arquivo.close();
 
-    // A chave na API é boi_gordo_cepea_sp
     std::string chave = "\"boi_gordo_cepea_sp\":";
     size_t posInicial = conteudoCompleto.find(chave);
 
     if (posInicial != std::string::npos) {
-        // Pula os caracteres da chave para chegar no início do número
         posInicial += chave.length();
 
-        //pula espacos em branco
         while (posInicial < conteudoCompleto.length() && std::isspace(conteudoCompleto[posInicial])) {
             posInicial++;
         }
 
         size_t posFinal = conteudoCompleto.find(",", posInicial);
 
-        //npos significa final da string
         if (posFinal != std::string::npos) {
             std::string valorStr = conteudoCompleto.substr(posInicial, posFinal - posInicial);
 
@@ -370,7 +357,7 @@ void User::atualizarCotacaoArroba() {
         while (posVaca < conteudoCompleto.length() && std::isspace(conteudoCompleto[posVaca])) posVaca++;
 
         size_t posFinalVaca = conteudoCompleto.find(",", posVaca);
-        if (posFinalVaca == std::string::npos) { // Caso seja o último item do JSON
+        if (posFinalVaca == std::string::npos) {
             posFinalVaca = conteudoCompleto.find("}", posVaca);
         }
 
@@ -380,7 +367,6 @@ void User::atualizarCotacaoArroba() {
         }
     }
 
-    // Validações
     if (this->precoArrobaBoi <= 0 || this->precoArrobaVaca <= 0) {
         std::cout << "\nNao foi possivel atualizar as cotacoes da arroba.\n";
     } else {
@@ -424,19 +410,16 @@ void User::atualizarCotacoes() {
     std::cout << "\nCotacoes atualizadas e salvas com sucesso!\n";
 }
 
-//getters
 std::string User::getNomeProprietario()const{return nomeProprietario;}
 double User::getPrecoLeite()         { return precoLeite; }
 double User::getCotacaoDolar()       { return cotacaoDolar; }
 double User::getCotacaoArrobaBoi()   { return precoArrobaBoi; }
 double User::getCotacaoArrobaVaca()  { return precoArrobaVaca; }
 
-// Preço das sacas de ração
 double User::getSacaRacaoEngorda()   { return TiposRacoes[0]->preco; }
 double User::getSacaRacaoAvulsa()    { return TiposRacoes[1]->preco; }
 double User::getSacaRacaoRecria()    { return TiposRacoes[2]->preco; }
 
-// Peso (kg) das sacas de ração
 double User::getKgRacaoEngorda()     { return TiposRacoes[0]->peso; }
 double User::getKgRacaoAvulsa()      { return TiposRacoes[1]->peso; }
 double User::getKgRacaoRecria()      { return TiposRacoes[2]->peso; }
@@ -445,19 +428,15 @@ SacaRacao** User::getRelatorioRacao() { return TiposRacoes; }
 
 std::string User::getId() { return idUsuario; }
 
-//setters
-// Mercado e produtos
 void User::setPrecoLeite(double p)              { precoLeite = p; }
 void User::setCotacaoDolar(double p)            { cotacaoDolar = p; }
 void User::setPrecoArrobaBoi(double p)          { precoArrobaBoi = p; }
 void User::setPrecoArrobaVaca(double p)         { precoArrobaVaca = p; }
 
-// Preço das sacas de ração
 void User::setPrecoSacaRacaoEngorda(double p)   { TiposRacoes[0]->preco = p; }
 void User::setPrecoSacaRacaoAvulsa(double p)    { TiposRacoes[1]->preco = p; }
 void User::setPrecoSacaRacaoRecria(double p)    { TiposRacoes[2]->preco = p; }
 
-// Peso (kg) das sacas de ração
 void User::setKgRacaoEngorda(double p)          { TiposRacoes[0]->peso = p; }
 void User::setKgRacaoAvulsa(double p)           { TiposRacoes[1]->peso = p; }
 void User::setKgRacaoRecria(double p)           { TiposRacoes[2]->peso = p; }

@@ -23,21 +23,19 @@ Touro::Touro() : Animal(), valorDoseSemen(0.0), dosesEstoque(0), qtdCoberturas(0
 
 Touro::~Touro(){}
 
-//gets
 double Touro:: getValorDoseSemen()const {return valorDoseSemen;}
 int Touro:: getDosesEstoque()const {return dosesEstoque;}
 int Touro:: getQtdCoberturas()const {return qtdCoberturas;}
 std::string Touro::getTipo() const {return "touro";}
 bool Touro::podeSerPromovido() const {return false;}
 
-// so o touro jovem (< 24 meses) ainda engorda; adulto mantem o peso
+// jovem ainda engorda; adulto mantem o peso
 void Touro::avancarUmDia(bool completouMes) {
     if (idadeMeses < IDADE_FIM_CRESCIMENTO) {
         ganharPeso(GANHO_DIARIO_JOVEM, PESO_MAXIMO_TOURO);
     }
     Animal::avancarUmDia(completouMes);
 }
-//sets
 void Touro::setValorDoseSemen(double v) {
     if (v < 0.0) throw std::invalid_argument("O valor da dose de semen nao pode ser negativo!");
     valorDoseSemen = v;
@@ -83,6 +81,7 @@ double Touro::calcularGastoDiario([[maybe_unused]] double precoLeite, SacaRacao*
     return calcularSacosDiarios(relatorioRacao) * precoRacao;
 }
 
+// emprenha a vaca e conta a cobertura
 bool Touro::cobrirFemea(Vaca* femea) {
     if (femea == nullptr) throw std::invalid_argument("Vaca invalida para cobertura!");
     if (idadeMeses < 15) throw std::runtime_error("O touro ainda nao atingiu a idade minima para reproducao (15 meses).");

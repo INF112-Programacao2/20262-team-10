@@ -10,11 +10,12 @@ namespace {
     const int IDADE_FIM_CRESCIMENTO = 24;
     const double GANHO_DIARIO_JOVEM = 0.5;
     const double PESO_MAXIMO_VACA = 550.0;
-    const int IDADE_MINIMA_REPRODUCAO = 15;   // meses
-    const int DIAS_GESTACAO = 285;            // duracao media da gestacao bovina
-    const int DURACAO_LACTACAO = 305;         // lactacao padrao: depois disso a vaca seca
-    const int DIAS_SECAGEM_ANTES_PARTO = 60;  // seca 60 dias antes do parto, mesmo que a lactacao nao tenha acabado
-    const int ESPERA_POS_PARTO = 60;          // descanso apos o parto antes de nova cobertura
+    // ciclo reprodutivo e lactacao
+    const int IDADE_MINIMA_REPRODUCAO = 15;
+    const int DIAS_GESTACAO = 285;
+    const int DURACAO_LACTACAO = 305;
+    const int DIAS_SECAGEM_ANTES_PARTO = 60;
+    const int ESPERA_POS_PARTO = 60;
 }
 
 Vaca::Vaca(std::string id, double p, int iM, int qtdF, int qtdV, std::string* filhosIniciais)
@@ -28,7 +29,6 @@ Vaca::Vaca() : Animal(), producaoLeiteDia(0.0), ultimaProducaoLeiteDia(0.0), emL
 
 Vaca::~Vaca(){}
 
-//gets
 double Vaca:: getProducaoLeiteDia()const {return producaoLeiteDia;}
 double Vaca:: getUltimaProducaoLeiteDia()const {return ultimaProducaoLeiteDia;}
 bool Vaca:: getEmLactacao()const {return emLactacao;}
@@ -49,8 +49,7 @@ bool Vaca::aptaParaCobertura()const {
     return diasDesdeParto < 0 || diasDesdeParto >= ESPERA_POS_PARTO;
 }
 
-// so a vaca jovem (< 24 meses) ainda engorda; adulta mantem o peso.
-// ciclo: a gestacao conta os dias ate o parto; a lactacao seca aos 305 dias ou 60 dias antes do proximo parto
+// gestacao, lactacao e secagem
 void Vaca::avancarUmDia(bool completouMes) {
     if (idadeMeses < IDADE_FIM_CRESCIMENTO) {
         ganharPeso(GANHO_DIARIO_JOVEM, PESO_MAXIMO_VACA);
@@ -66,20 +65,18 @@ void Vaca::avancarUmDia(bool completouMes) {
         const bool fimDaLactacao = diasLactacao >= DURACAO_LACTACAO;
         const bool pertoDoParto = prenha && diasGestacao >= DIAS_GESTACAO - DIAS_SECAGEM_ANTES_PARTO;
         if (fimDaLactacao || pertoDoParto) {
-            setEmLactacao(false); // secagem: guarda a ultima producao para o score
+            setEmLactacao(false);
         }
     }
     Animal::avancarUmDia(completouMes);
 }
 
-// producao de leite em relacao a referencia de 20 L/dia (usa ultima producao conhecida quando seca)
 bool Vaca::obterRazaoProducao(double& razao) const {
     double producaoRef = (emLactacao && producaoLeiteDia > 0.0) ? producaoLeiteDia : ultimaProducaoLeiteDia;
     if (producaoRef <= 0.0) return false;
     razao = producaoRef / 20.0;
     return true;
 }
-//sets
 void Vaca::setProducaoLeiteDia(double p) {
     if (p < 0.0) throw std::invalid_argument("A producao de leite nao pode ser negativa!");
     producaoLeiteDia = p;
@@ -90,7 +87,7 @@ void Vaca::setProducaoLeiteDia(double p) {
 
 void Vaca::setEmLactacao(bool l) {
     if (l && !emLactacao) {
-        diasLactacao = 0; // comeca uma lactacao nova
+        diasLactacao = 0;
     }
     if (!l) {
         diasLactacao = 0;
@@ -98,7 +95,7 @@ void Vaca::setEmLactacao(bool l) {
     emLactacao = l;
     if (emLactacao) {
         if (producaoLeiteDia <= 0.0) {
-            producaoLeiteDia = (ultimaProducaoLeiteDia > 0.0) ? ultimaProducaoLeiteDia : 15.0; // producao media base em litros/dia
+            producaoLeiteDia = (ultimaProducaoLeiteDia > 0.0) ? ultimaProducaoLeiteDia : 15.0;
         }
         if (producaoLeiteDia > 0.0) {
             ultimaProducaoLeiteDia = producaoLeiteDia;
@@ -158,12 +155,13 @@ double Vaca::calcularSacosDiarios(SacaRacao** relatorioRacao) const {
     }
     if (pesoSaco <= 0.0) return 0.0;
 
-    if (emLactacao) { // vacas em lactacao tem consumo por kilo corporal mais elevado
+    if (emLactacao) {
         return (peso * 0.028) / pesoSaco;
     }
     return (peso * 0.022) / pesoSaco;
 }
 
+// cobertura valida e registra o touro
 bool Vaca::emprenhar(Touro* macho) {
     if (macho == nullptr) throw std::invalid_argument("Touro invalido!");
     if (EmQuarentena || macho->getQuarentena()) throw std::runtime_error("Animal em quarentena nao pode reproduzir!");
@@ -183,6 +181,7 @@ bool Vaca::emprenhar(Touro* macho) {
     return true;
 }
 
+// parto abre nova lactacao
 std::string Vaca::parir() {
     if (!prenha) throw std::runtime_error("Esta vaca nao esta prenha!");
     prenha = false;
@@ -190,7 +189,7 @@ std::string Vaca::parir() {
     diasDesdeParto = 0;
     std::string PaiRegistrado = idTouroPai;
     idTouroPai = "";
-    setEmLactacao(false); // o parto sempre abre uma lactacao NOVA (zera o contador)
+    setEmLactacao(false);
     setEmLactacao(true);
     return PaiRegistrado;
 }
@@ -200,14 +199,14 @@ void Vaca::escreverCampos(std::ostream& out) const {
         << " " << ultimaProducaoLeiteDia << " " << diasGestacao << " " << diasLactacao << " " << diasDesdeParto << "\n";
 }
 
-// o resto da linha pode ter so a ultima producao (formato antigo) ou nada (formato mais antigo ainda)
+// compativel com arquivos antigos sem os contadores
 void Vaca::lerContadoresOpcionais(std::istream& resto) {
     if (!(resto >> ultimaProducaoLeiteDia)) {
         ultimaProducaoLeiteDia = emLactacao ? producaoLeiteDia : 0.0;
         return;
     }
     if (!(resto >> diasGestacao >> diasLactacao >> diasDesdeParto)) {
-        diasGestacao = 0;   // arquivo sem o ciclo reprodutivo: a contagem recomeca agora
+        diasGestacao = 0;
         diasLactacao = 0;
         diasDesdeParto = -1;
     }

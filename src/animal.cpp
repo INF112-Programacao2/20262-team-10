@@ -4,10 +4,9 @@
 #include <algorithm>
 #include <stdexcept>
 
-//define os valores de referencia que esta utilizando para o score, calculo de cada tipo de animal
-//autoria (Marco Tulio)
 namespace {
-    // parametros do score genetico
+    // autoria: Marco Tulio
+    // referencia do score genetico
     const double SCORE_REFERENCIA = 50.0;
     const double PESO_NASC_PADRAO = 35.0;
     const int    IDADE_FIM_CRESCIMENTO = 24;
@@ -18,31 +17,28 @@ namespace {
 
     const double TETO_AJUSTE_ANCESTRAIS = 8.0;
 
-    // pesos da formula do score base
     const double W_PESO = 0.30, W_GANHO = 0.35, W_PROD = 0.35;
 
     double limitar(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
     double razaoParaPontos(double razao) { return limitar(SCORE_REFERENCIA + (razao - 1.0) * 100.0, 0.0, 100.0); }
 
-    //valor de referencia calculado por animal
     double pesoAdultoReferencia(const std::string& tipo) {
         if (tipo == "vaca") return 550.0;
         if (tipo == "touro") return 900.0;
         if (tipo == "boicorte") return 600.0;
-        return 400.0; // bezerro
+        return 400.0;
     }
 
-    //ganho referencia por tipo de animal tambem
     double ganhoReferencia(const std::string& tipo) {
         if (tipo == "vaca") return 0.50;
         if (tipo == "touro") return 0.60;
-        return 0.75; // bezerro e boi de corte
+        return 0.75;
     }
 }
 
-//construtor generico, para animais nascidos ate entao
-//autoria (Victor Mendes)
+// autoria: Victor Mendes
+// construtor para animal nascido na fazenda
 Animal::Animal(std::string id, char s, double p)
     : _id(id), sexo(s), peso(p), historico(nullptr)
 {
@@ -52,9 +48,6 @@ Animal::Animal(std::string id, char s, double p)
     pesoNascimento = ganhoMedioPeso = scoreBase = ajusteDescendentes = scoreGenetico = valorVendaSugerido = 0.0;
 }
 
-// inicializador overload
-//o construtor e automaticamente selecionado pela quantidade de parametros
-//para animais comprados, promovidos, importados
 Animal::Animal(std::string id, char s, double p, int iM, int qtdF,
                int qtdV, std::string *filhosIniciais)
     : _id(id), sexo(s), peso(p), idadeMeses(iM),
@@ -78,7 +71,6 @@ Animal::Animal(std::string id, char s, double p, int iM, int qtdF,
     }
 }
 
-// gets
 std::string Animal::getId() const { return _id; }
 std::string Animal::getEstadoSaude() const { return estadoSaude; }
 std::string Animal::getTemperamento() const { return temperamento; }
@@ -98,7 +90,6 @@ double Animal::getAjusteDescendentes() const { return ajusteDescendentes; }
 double Animal::getScoreGenetico() const { return scoreGenetico; }
 double Animal::getValorVendaSugerido() const { return valorVendaSugerido; }
 
-// sets
 void Animal::setIdPai(std::string idPai)
 {
     this->idPai = idPai;
@@ -130,8 +121,7 @@ void Animal::setQuarentena(bool estaEmQuarentena){
     EmQuarentena = estaEmQuarentena;
 }
 
-
-//logica para adicionar um filho no array de filhos no array de filhos do animal
+// adiciona filho sem duplicar
 void Animal::adicionarFilho(const std::string& idFilho)
 {
     if (idFilho.empty()) return;
@@ -149,7 +139,7 @@ void Animal::adicionarFilho(const std::string& idFilho)
     qtdFilhos++;
 }
 
-//Autoria (Marco Tulio)
+// autoria: Marco Tulio
 bool Animal::obterRazaoProducao([[maybe_unused]] double &razao) const
 {
     return false;
@@ -160,6 +150,7 @@ SnapshotAncestral Animal::criarSnapshot(const std::string &status) const
     return SnapshotAncestral(_id, sexo, peso, status, scoreBase, idPai, idMae, idadeMeses);
 }
 
+// pesagem atualiza ganho medio e scores
 void Animal::registrarPesagem(double novoPeso, int novaIdadeMeses)
 {
     if (novoPeso <= 0.0) throw std::invalid_argument("Peso invalido!");
@@ -187,7 +178,6 @@ double Animal::calcularScoreBase()
     double somaPesos = W_PESO;
     double soma = W_PESO * razaoParaPontos(peso / pesoEsperado);
 
-    // ganho medio: se nao foi registrado, estima pelo peso e idade
     double ganho = ganhoMedioPeso;
     if (ganho <= 0.0 && idadeMeses > 0) {
         double base = (pesoNascimento > 0.0) ? pesoNascimento : PESO_NASC_PADRAO;
@@ -270,8 +260,7 @@ Animal::~Animal()
     delete historico;
 }
 
-// regra comum a todos: a cada 30 dias de simulacao o animal ganha um mes de idade (e o ganho medio de peso
-// e recalculado, senao o score genetico usaria um ganho congelado) e a carencia sanitaria diminui um dia
+// a cada 30 dias ganha um mes e perde um dia de carencia
 void Animal::avancarUmDia(bool completouMes)
 {
     if (completouMes) {
@@ -298,6 +287,7 @@ Animal::Animal()
     historico = nullptr;
 }
 
+// espacos viram '_' no formato de arquivo
 std::string Animal::formatarTextoSalvar(std::string texto) const
 {
     std::string formatado = texto.empty() ? "_" : texto;
@@ -424,6 +414,7 @@ HistoricoSanitario& Animal::getHistorico(){
     return *historico;
 }
 
+// sanidade: registra dose e respeita a carencia
 bool Animal::aplicarMedicamento(const Medicamento& m, int dia){
     if (getHistorico().registrarMedicamento(m, dia)==false)
         return false;

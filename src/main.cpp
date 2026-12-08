@@ -18,7 +18,6 @@
 #include "areaQuarentena.hpp"
 #include "parserplanilha.hpp"
 
-
 void limparTela() {
     std::cout << "\033[2J\033[H" << std::flush;
 }
@@ -857,7 +856,6 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
             limparBuffer();
 
             Animal* animal = fazendaAtual->buscarAnimalGlobal(id);
-            // atualiza score genetico, arvore de ancestrais e valor de venda antes de emitir
             fazendaAtual->recalcularScoresGeneticos();
             alterou = true;
 
@@ -935,14 +933,13 @@ void menuGerenciarAnimais(Farm* fazendaAtual, User* usuarioAtual, bool& alterou)
             }
             pausarTela();
             }
-        
+
         else {
             std::cout << "Opcao invalida.\n";
             pausarTela();
         }
     }
 }
-
 
 void menuMovimentacaoReproducao(Farm* fazendaAtual, bool& alterou) {
     while (true) {
@@ -1165,10 +1162,7 @@ void menuCotacoesRacoes(User* usuarioAtual) {
         }
     }
 }
-// Pergunta quanto tempo avancar, busca o dolar atualizado na API e roda a simulacao.
-// So marca 'alterou' (e o painel salva a fazenda) se a simulacao realmente rodar.
-// referencia = dolar salvo no usuario (em que os precos de racao foram cadastrados); atual = consulta na API.
-// O dolar consultado NAO e salvo: se fosse, a referencia mudaria sem a racao mudar junto (efeito "catraca")
+// dolar da simulacao: referencia salva x cotacao atual
 static CenarioDolar montarCenarioDolar(User* usuario) {
     CenarioDolar cenario;
     cenario.referencia = usuario->getCotacaoDolar();
@@ -1182,13 +1176,13 @@ static CenarioDolar montarCenarioDolar(User* usuario) {
         std::cout << "Nao foi possivel consultar o dolar. Simulando sem reajuste da racao.\n";
     }
     if (cenario.referencia <= 0.0 && cenario.atual > 0.0) {
-        // primeira cotacao da conta: vira a referencia dos precos de racao cadastrados (sem reajuste)
         cenario.referencia = cenario.atual;
         usuario->setCotacaoDolar(cenario.atual);
     }
     return cenario;
 }
 
+// simulacao: escolhe unidade e roda o motor do tempo
 void menuAvancarTempo(Farm* fazendaAtual, User* usuarioAtual, bool& alterou) {
     const int DIAS_POR_UNIDADE[] = {0, 1, 7, 30, 365};
     const char* const NOME_UNIDADE[] = {"", "dias", "semanas", "meses", "anos"};
@@ -1250,16 +1244,16 @@ void menuAvancarTempo(Farm* fazendaAtual, User* usuarioAtual, bool& alterou) {
         return;
     }
 
-    // toda previsao que depende do dolar compara o dolar de hoje (API) com o da referencia da racao
     CenarioDolar cenario = montarCenarioDolar(usuarioAtual);
 
     std::cout << "\nSimulando, aguarde..." << std::flush;
     fazendaAtual->avancarDiaSimulacao(dias, cenario);
     alterou = true;
-    usuarioAtual->salvarEmArquivo(); // so muda o dolar salvo na 1a cotacao da conta
+    usuarioAtual->salvarEmArquivo();
     pausarTela();
 }
 
+// modo headless: le comandos e grava a saida
 static int executarModoHeadless(const std::string& entradaPath, const std::string& saidaPath) {
     std::ifstream entrada(entradaPath);
     if (!entrada.is_open()) throw std::runtime_error("Nao foi possivel abrir a entrada: " + entradaPath);
@@ -1317,7 +1311,6 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
             } else {
                 if (!fazenda || !usuario) throw std::runtime_error("Informe LOGIN e FAZENDA antes dos comandos operacionais");
                 if (comando == "AREA" || comando == "ANIMAL" || comando == "ANCESTRAL") {
-                    // mantem exatamente o formato do importador, lendo a propria linha da memoria (sem arquivo temporario)
                     std::istringstream linhaImportacao(linha);
                     ParserPlanilha::importarLote(linhaImportacao, *fazenda);
                 } else if (comando == "TRANSFERIR") {
@@ -1335,7 +1328,7 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
                     try {
                         comprado = ParserPlanilha::construirAnimal(tipo, id, iss, numeroLinha);
                         fazenda->comprarAnimal(comprado, area, valorCompra);
-                        comprado = nullptr; // a fazenda passa a ser dona
+                        comprado = nullptr;
                         std::cout << "[OK] Compra registrada: " << id << " na area " << area
                                   << " por R$ " << std::fixed << std::setprecision(2) << valorCompra << "\n";
                     } catch (...) {
@@ -1411,6 +1404,7 @@ static int executarModoHeadless(const std::string& entradaPath, const std::strin
     }
 }
 
+// criacao, envio, alta e custo da quarentena
 void menuQuarentena(Farm* fazendaAtual, bool& alterou){
     while (true){
         limparTela();
@@ -1541,7 +1535,6 @@ void menuQuarentena(Farm* fazendaAtual, bool& alterou){
         }
     }
 }
-
 
 int main(int argc, char* argv[]) {
     if (argc == 4 && std::string(argv[1]) == "--headless") {

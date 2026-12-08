@@ -8,9 +8,10 @@ namespace {
     const double PESO_MAXIMO_BOICORTE = 700.0;
     const double GANHO_DIARIO_ENGORDA = 1.4;
     const double GANHO_DIARIO_NORMAL = 0.7;
-    const double PESO_ABATE_PADRAO = 600.0; // usado quando o usuario nao definiu uma meta de abate
+    const double PESO_ABATE_PADRAO = 600.0;
 }
 
+// boi de corte: engorda e e vendido no abate
 Boicorte::Boicorte(std::string id, double p, int iM, int qtdF, int qtdV)
 : Animal(id, 'M', p, iM, qtdF, qtdV), rendimentoCarcaca(0.50), metaAbatePeso(0.0), faseEngorda(false) {}
 
@@ -19,32 +20,29 @@ Boicorte::Boicorte() : Animal(), rendimentoCarcaca(0.50), metaAbatePeso(0.0), fa
 }
 Boicorte::~Boicorte() {}
 
-//gets
 double Boicorte::getrendimentoCarcaca() const { return rendimentoCarcaca; }
 double Boicorte::getmetaAbatePeso() const { return metaAbatePeso; }
 bool Boicorte::getFaseEngorda() const { return faseEngorda; }
 std::string Boicorte::getTipo() const { return "boicorte"; }
 bool Boicorte::podeSerPromovido() const { return false; }
 
-// na fase de engorda o boi ganha o dobro por dia; o teto e 700 kg
+// na engorda ganha o dobro, ate o teto de 700 kg
 void Boicorte::avancarUmDia(bool completouMes) {
     ganharPeso(faseEngorda ? GANHO_DIARIO_ENGORDA : GANHO_DIARIO_NORMAL, PESO_MAXIMO_BOICORTE);
     Animal::avancarUmDia(completouMes);
 }
 
-// atingiu a meta definida pelo usuario (ou o peso padrao de abate, se nao houver meta)
+// meta do usuario ou peso padrao de 600 kg
 bool Boicorte::prontoAbate() const {
     double meta = (metaAbatePeso > 0.0) ? metaAbatePeso : PESO_ABATE_PADRAO;
     return peso >= meta;
 }
 
-// rendimento de carcaca em relacao a referencia de 52%
 bool Boicorte::obterRazaoProducao(double& razao) const {
     if (rendimentoCarcaca <= 0.0) return false;
     razao = rendimentoCarcaca / 0.52;
     return true;
 }
-//sets
 void Boicorte::setrendimentoCarcaca(double r) {
     if (r < 0.0) throw std::invalid_argument("O rendimento de carcaca nao pode ser negativo!");
     if (r > 1.0 && r <= 100.0) {
@@ -103,15 +101,16 @@ double Boicorte::calcularGastoDiario([[maybe_unused]] double precoLeite, SacaRac
     return calcularSacosDiarios(relatorioRacao) * precoRacao;
 }
 
-double Boicorte::calcularReceitaDiaria(double valorMercado) { //precoLeite alias precoArroba
+double Boicorte::calcularReceitaDiaria(double valorMercado) {
     if (EmQuarentena) return 0.0;
-    if (peso >= PESO_MAXIMO_BOICORTE) return 0.0; // no teto nao engorda mais, entao nao valoriza
+    if (peso >= PESO_MAXIMO_BOICORTE) return 0.0;
     if(faseEngorda){
         return ((rendimentoCarcaca*1.4)/15) * valorMercado;
     }
     return ((rendimentoCarcaca*0.7)/15) * valorMercado;
 }
 
+// valor pela arroba e rendimento de carcaca
 double Boicorte::calcularValorVendaSugerido(double precoArroba, [[maybe_unused]] double precoLeite) {
     if (precoArroba < 0.0) {
         throw std::invalid_argument("O preco da arroba nao pode ser negativo!");

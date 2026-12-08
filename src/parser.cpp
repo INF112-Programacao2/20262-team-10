@@ -19,18 +19,13 @@ namespace {
     const double GANHO_PESO_PADRAO = 0.7;
     const int IDADE_DESMAME_MINIMA = 7;
 
-    // o .txt separa campos por espaco, entao nomes com espaco chegam com '_': "Pasto_Sul" -> "Pasto Sul"
     std::string sublinhadoParaEspaco(std::string texto) {
         std::replace(texto.begin(), texto.end(), '_', ' ');
         return texto;
     }
 }
 
-// ---------------------------------------------------------------------------------
-// importacao do lote no formato .txt (AREA / ANCESTRAL / ANIMAL)
-// ---------------------------------------------------------------------------------
-
-// monta o animal com os campos especificos do tipo (o COMPRAR do modo headless tambem usa)
+// monta o animal conforme o tipo
 Animal* ParserPlanilha::construirAnimal(const std::string& tipo, const std::string& id,
                                         std::istream& campos, int numLinha) {
     Animal* novoAnimal = nullptr;
@@ -89,7 +84,7 @@ Animal* ParserPlanilha::construirAnimal(const std::string& tipo, const std::stri
     return novoAnimal;
 }
 
-// le o lote linha a linha (arquivo ou memoria): reaproveita areas existentes e recalcula os scores no fim
+// importa o lote .txt linha a linha
 ResumoImportacao ParserPlanilha::importarLote(std::istream& fonte, Farm& fazenda) {
     ResumoImportacao resumo;
     std::string linha;
@@ -124,7 +119,6 @@ ResumoImportacao ParserPlanilha::importarLote(std::istream& fonte, Farm& fazenda
             if (!(iss >> nomeArea >> estadoPasto >> hectares)) {
                 throw std::runtime_error("Erro de formato na linha " + std::to_string(linhaAtual));
             }
-            // nome e estado voltam com espaco, igual a fazenda salva (evita "Pasto_Sul" duplicar "Pasto Sul")
             nomeArea = sublinhadoParaEspaco(nomeArea);
             estadoPasto = sublinhadoParaEspaco(estadoPasto);
 
@@ -189,7 +183,7 @@ ResumoImportacao ParserPlanilha::importarLote(std::istream& fonte, Farm& fazenda
     return resumo;
 }
 
-// abre o arquivo; se for CSV converte na memoria (nenhum .txt e gravado no disco) e importa
+// csv e convertido na memoria antes de importar
 ResumoImportacao ParserPlanilha::importarArquivo(const std::string& caminho, Farm& fazenda) {
     std::ifstream arquivo(caminho);
     if (!arquivo.is_open()) {
@@ -200,18 +194,16 @@ ResumoImportacao ParserPlanilha::importarArquivo(const std::string& caminho, Far
     if (!ehArquivoCsv(caminho)) {
         return importarLote(arquivo, fazenda);
     }
-    std::ostringstream convertido; // CSV inteiro convertido antes de tocar na fazenda
+    std::ostringstream convertido;
     ResumoImportacao lido = converterCsv(arquivo, convertido);
     std::cout << "CSV convertido na memoria (" << lido.areas << " areas, " << lido.animais << " animais)\n";
     std::istringstream fonte(convertido.str());
     return importarLote(fonte, fazenda);
 }
 
-// ---------------------------------------------------------------------------------
-// conversao de CSV para o texto do lote (tudo na memoria, nenhum arquivo e criado)
-// ---------------------------------------------------------------------------------
 namespace {
-    const char BOM_UTF8[] = "\xEF\xBB\xBF"; // o Excel grava isso no comeco do CSV "UTF-8"
+    // o Excel grava BOM no inicio do csv utf-8
+    const char BOM_UTF8[] = "\xEF\xBB\xBF";
     [[noreturn]] void erroCsv(int numLinha, const std::string& motivo) {
         throw std::runtime_error("Linha " + std::to_string(numLinha) + " (CSV): " + motivo);
     }
@@ -227,11 +219,10 @@ namespace {
         }
         return texto;
     }
-    // espaco sempre sobra nas bordas; TAB so e "espaco" quando nao e o separador
     bool ehEspaco(char c, char sep) {
         return c == ' ' || (c == '\t' && sep != '\t');
     }
-    // o separador e o que mais aparece na primeira linha de dados (empate -> virgula)
+    // detecta virgula, ponto e virgula ou tab
     char detectarSeparador(const std::string& linha) {
         const int virgulas = static_cast<int>(std::count(linha.begin(), linha.end(), ','));
         const int pontoEVirgulas = static_cast<int>(std::count(linha.begin(), linha.end(), ';'));
@@ -244,8 +235,7 @@ namespace {
         }
         return ',';
     }
-    // Le a celula que comeca em 'pos' e deixa 'pos' depois do separador.
-    // Devolve true se veio um separador, isto e, ainda existe uma celula depois desta.
+    // le uma celula respeitando aspas
     bool proximaCelula(const std::string& linha, std::string::size_type& pos, char sep,
                        std::string& celula, int numLinha) {
         celula.clear();
@@ -254,7 +244,7 @@ namespace {
             pos++;
         }
         if (pos < n && linha[pos] == '"') {
-            pos++; // abriu aspas: ate fechar, o separador e texto comum e "" vira "
+            pos++;
             bool fechou = false;
             while (pos < n && !fechou) {
                 if (linha[pos] != '"') {
@@ -285,16 +275,15 @@ namespace {
             }
         }
         if (pos < n) {
-            pos++; // consome o separador
+            pos++;
             return true;
         }
         return false;
     }
-    // "80,5" e "1.200,50" -> verdadeiro (so vale quando a virgula nao e o separador)
-    // ponto so e aceito antes da virgula, como separador de milhar (grupos de 3 digitos)
+    // aceita decimal brasileiro quando a virgula nao e o separador
     bool pareceNumeroComVirgula(const std::string& texto) {
         int virgulas = 0, digitos = 0;
-        int digitosNoGrupo = 0; // digitos desde o ultimo ponto de milhar
+        int digitosNoGrupo = 0;
         bool viuPonto = false;
         for (std::string::size_type i = 0; i < texto.size(); ++i) {
             const char c = texto[i];
@@ -304,7 +293,6 @@ namespace {
                 }
                 virgulas++;
             } else if (c == '.') {
-                // "1.200": precisa de digito antes, grupo anterior completo e nada de ponto depois da virgula
                 if (virgulas > 0 || digitosNoGrupo == 0 || (viuPonto && digitosNoGrupo != 3)) {
                     return false;
                 }
@@ -319,8 +307,7 @@ namespace {
         }
         return virgulas == 1 && digitos >= 1;
     }
-    // o .txt separa campos por espaco, entao a celula nao pode ter espaco: "Pasto Sul" -> "Pasto_Sul"
-    // "1.200,50" -> "1200.50" (sem virgula, "1.200" fica como esta: pode ser 1,2 ou 1200)
+    // normaliza decimal e troca espacos por underscore
     void normalizarCelula(std::string& celula, char sep) {
         if (sep != ',' && pareceNumeroComVirgula(celula)) {
             celula.erase(std::remove(celula.begin(), celula.end(), '.'), celula.end());
@@ -329,43 +316,41 @@ namespace {
         std::replace(celula.begin(), celula.end(), ' ', '_');
         std::replace(celula.begin(), celula.end(), '\t', '_');
     }
-    // quantas celulas tem uma linha ANIMAL ate antes do idPai (conta o proprio comando); 0 = tipo desconhecido
+    // campos fixos por tipo de animal
     int celulasFixasAnimal(const std::string& tipo) {
         if (tipo == "touro") {
-            return 7; // ANIMAL area tipo id peso idade dose
+            return 7;
         }
         if (tipo == "vaca" || tipo == "boicorte" || tipo == "bezerro") {
-            return 8; // campos especificos do tipo
+            return 8;
         }
         return 0;
     }
-    // colunas de ANIMAL que podem ficar vazias no Excel e valem 0 (ex.: litros de vaca seca)
-    // indice conta o comando: 0 ANIMAL, 1 area, 2 tipo, 3 id, 4.. campos do tipo
+    // colunas opcionais vazias valem zero
     bool colunaVaziaValeZero(const std::string& tipo, int indice) {
         if (tipo == "vaca") {
-            return indice == 6 || indice == 7; // lact, litros
+            return indice == 6 || indice == 7;
         }
         if (tipo == "boicorte") {
-            return indice == 6; // fase de engorda
+            return indice == 6;
         }
         if (tipo == "bezerro") {
-            return indice == 7; // desmamado
+            return indice == 7;
         }
         return false;
     }
-    // Celula vazia no fim da linha some (o Excel completa as linhas com virgulas), mas um registro de ancestral tem sempre 8 campos: se a linha parou depois do score, completa idPai/idMae com '_'.
     int quantosUnderscoresFaltam(const std::string& comando, int fixas, int ultimo) {
         int inicioBloco = 0;
         if (comando == "ANCESTRAL") {
-            inicioBloco = 1; // ANCESTRAL id sexo peso idade status score idPai idMae
+            inicioBloco = 1;
             if (ultimo - inicioBloco >= 8) {
                 return 0;
             }
         } else if (comando == "ANIMAL") {
             if (ultimo == fixas) {
-                return 1; // so o idPai foi informado: a mae fica '_'
+                return 1;
             }
-            inicioBloco = fixas + 2; // depois de idPai e idMae vem o snapshot do pai e o da mae (8 + 8)
+            inicioBloco = fixas + 2;
             if (ultimo > fixas + 17) {
                 return 0;
             }
@@ -375,10 +360,9 @@ namespace {
         if (ultimo < inicioBloco) {
             return 0;
         }
-        const int posicao = (ultimo - inicioBloco) % 8; // 5 = score, 6 = idPai, 7 = idMae
+        const int posicao = (ultimo - inicioBloco) % 8;
         return (posicao >= 5 && posicao < 7) ? 7 - posicao : 0;
     }
-    // Converte UMA linha de dados do CSV. 'comando' sai vazio quando a linha for o cabecalho.
     std::string converterLinha(const std::string& linha, char sep, int numLinha,
                                bool primeiraDeDados, std::string& comando) {
         std::string saida, celula, tipoAnimal;
@@ -391,7 +375,7 @@ namespace {
             normalizarCelula(celula, sep);
             if (indice == 0) {
                 if (primeiraDeDados && minuscula(celula) == "comando") {
-                    return "# " + linha; // cabecalho vira comentario e mantem a numeracao das linhas
+                    return "# " + linha;
                 }
                 comando = maiuscula(celula);
                 if (comando != "AREA" && comando != "ANCESTRAL" && comando != "ANIMAL") {
@@ -408,10 +392,10 @@ namespace {
                     }
                 }
                 if (celula.empty() && comando == "ANIMAL" && colunaVaziaValeZero(tipoAnimal, indice)) {
-                    celula = "0"; // campo numerico obrigatorio no .txt: vazio viraria '_' e quebraria a leitura
+                    celula = "0";
                 }
                 if (celula.empty()) {
-                    vazias++; // so vira '_' se aparecer algo preenchido depois
+                    vazias++;
                 } else {
                     for (; vazias > 0; --vazias) {
                         saida += " _";
@@ -432,6 +416,7 @@ namespace {
         return saida;
     }
 }
+// converte csv para o formato do lote
 ResumoImportacao ParserPlanilha::converterCsv(std::istream& csv, std::ostream& txt) {
     ResumoImportacao resumo;
     std::string linha, comando;
@@ -448,11 +433,11 @@ ResumoImportacao ParserPlanilha::converterCsv(std::istream& csv, std::ostream& t
             linha.pop_back();
         }
         if (!linha.empty() && linha[0] == '#') {
-            txt << linha << '\n'; // comentario passa direto
+            txt << linha << '\n';
             continue;
         }
         if (linha.find_first_not_of(" \t,;") == std::string::npos) {
-            txt << '\n'; // linha em branco (ou so de separadores, como o Excel exporta)
+            txt << '\n';
             continue;
         }
         if (!separadorDetectado) {
@@ -472,7 +457,7 @@ ResumoImportacao ParserPlanilha::converterCsv(std::istream& csv, std::ostream& t
     }
     return resumo;
 }
-// ".csv", ".CSV", ".Csv"... a extensao nao diferencia maiusculas
+// extensao .csv sem diferenciar maiusculas
 bool ParserPlanilha::ehArquivoCsv(const std::string& caminho) {
     const std::string::size_type ponto = caminho.find_last_of('.');
     if (ponto == std::string::npos) {

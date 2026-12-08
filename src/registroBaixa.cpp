@@ -13,7 +13,6 @@ RegistroBaixa::RegistroBaixa(std::string idAnimal, std::string tipoAnimal, TipoB
     if (custoInvestido_ < 0.0) throw std::invalid_argument("O custo investido nao pode ser negativo!");
     if (diaBaixa_ < 0) throw std::invalid_argument("O dia da baixa nao pode ser negativo!");
 
-    // morte nao gera dinheiro
     if (tipoBaixa_ == MORTE) {
         valorRecebido_ = 0.0;
     } else if (valorRecebido_ < 0.0) {
@@ -45,10 +44,12 @@ bool RegistroBaixa::foiVenda() const{
 bool RegistroBaixa::foiMorte() const{
     return tipoBaixa_ == MORTE; }
 
+// resultado = valor recebido - custo investido
 double RegistroBaixa::get_Resultado() const {
     return valorRecebido_ - custoInvestido_;
 }
 
+// mostra os dados da baixa e o resultado
 void RegistroBaixa::exibir() const{
     std::cout << "Dia " << diaBaixa_ << " | "
               << (foiVenda() ? "VENDA" : "MORTE") << " | "

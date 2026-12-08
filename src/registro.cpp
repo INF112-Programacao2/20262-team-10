@@ -24,11 +24,10 @@ void RegistroSanitario::avancarDia(){
     }
 }
 
+// carencia resta enquanto houver dias
 bool RegistroSanitario::emCarencia() const{
     return diasCarenciaRestantes_ > 0;
 }
-
-//getters
 
 std::string RegistroSanitario::get_nomeMedicamento() const{
     return medicamento_.get_Nome();
